@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ouhen</title>
+<style>
+@font-face{font-family:'Mono';src:url('mono.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Mono';src:url('mono-bold.woff2') format('woff2');font-weight:700;font-display:swap}
+:root{--fg:#111;--mute:#777;--line:#ddd;--paper:#fff;--bg:#f4f4f4}
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.5 -apple-system,"Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--bg);color:var(--fg)}
+header{border-bottom:1px solid var(--line);color:var(--mute);background:var(--bg)}
+.bar{padding:8px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--paper);border-bottom:1px solid var(--line)}
+.toggle{margin-left:auto}
+.ttl{font-family:'Mono',ui-monospace,monospace;font-weight:700;letter-spacing:.08em;color:var(--fg)}
+.row{padding:5px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-top:1px dashed var(--line)}
+.row:first-child{border-top:none}
+.cat{font-family:'Mono',ui-monospace,monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg);width:60px;flex:none}
+label{display:flex;gap:6px;align-items:center;white-space:nowrap;flex:none}
+label b{display:inline-block;min-width:3.2em;text-align:right;font-family:'Mono',ui-monospace,monospace;font-weight:500;font-variant-numeric:tabular-nums}
+button,select,input[type=text],input[type=number]{font:inherit;border:1px solid var(--line);background:var(--paper);color:var(--fg);padding:4px 8px;border-radius:2px}
+button{cursor:pointer} button:hover{border-color:var(--fg)} button.on{background:var(--fg);color:var(--paper)} button:disabled{opacity:.35;cursor:default}
+input[type=range]{width:90px;flex:none} input[type=number]{width:64px}
+.hint{color:var(--mute);font-size:12px}
+main{display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px}
+canvas#stage{width:min(94vw,78vh);aspect-ratio:1;background:var(--paper);display:block}
+#piecebar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-height:30px;justify-content:center}
+#pinfo{font-family:'Mono',ui-monospace,monospace;font-size:12px;color:var(--fg)}
+#pinfo .k{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-size:16px}
+footer{padding:10px 0 18px;text-align:center}
+footer a{color:var(--mute)}
+
+</style></head><body>
+<header>
+ <div class="bar">
+  <span class="ttl">ouhen</span>
+  <button id="playbtn" title="Space">❚❚ Pause</button><button id="resetbtn">⚄ Reset</button>
+  <span id="status" class="hint">loading…</span>
+  <button id="settoggle" class="toggle">Settings</button>
+ </div>
+ <div id="settings">
+  <div class="row"><span class="cat">Grid</span>
+   <label>Grid <input id="grid" type="range" min="12" max="56" step="1" value="24"><b id="gridv">24</b></label>
+   <label>Per side <input id="per" type="range" min="0" max="12" step="1" value="5"><b id="perv">5</b></label>
+   <label>Diagonal <input id="dper" type="range" min="0" max="12" step="1" value="3"><b id="dperv">3</b></label>
+   <label>Seed <input id="seed" type="number" min="1" max="999999" value="1"></label>
+  </div>
+  <div class="row"><span class="cat">Chain</span>
+   <label>Length <input id="nmin" type="number" min="1" max="24" value="3"> – <input id="nmax" type="number" min="1" max="24" value="12"></label>
+   <label>Speed <input id="smin" type="number" min="0.2" max="30" step="0.1" value="2"> – <input id="smax" type="number" min="0.2" max="30" step="0.1" value="8"> マス/s</label>
+   <label>Big <input id="big" type="range" min="0" max="0.5" step="0.01" value="0.1"><b id="bigv">0.10</b></label>
+  </div>
+  <div class="row"><span class="cat">Collide</span>
+   <label><input id="collide" type="checkbox" checked> Collide</label>
+   <label>Vanish after <input id="vanish" type="number" min="1" max="60" value="8"> 歩</label>
+   <span class="hint">ぶつかるたびに先頭の部品を1個失って折り返す。削れきったら消える（構えは動けない状態が Vanish after 続いたら消える）</span>
+  </div>
+  <div class="row"><span class="cat">Kamae</span>
+   <label>Count <input id="kper" type="range" min="0" max="6" step="1" value="1"><b id="kperv">1</b></label>
+   <label>Life <input id="lmin" type="number" min="1" max="500" value="20"> – <input id="lmax" type="number" min="1" max="500" value="60"> 歩</label>
+   <label>Size <select id="ksize"><option value="big">4×4</option><option value="small">2×2</option><option value="mix" selected>mix</option></select></label>
+   <label>Straight <input id="straight" type="range" min="0" max="0.95" step="0.05" value="0.6"><b id="straightv">0.60</b></label>
+   <span class="hint">実験：もんがまえ・うけばこ・はこがまえ（4×4 / 2×2、ランダムウォーク）</span>
+  </div>
+  <div class="row"><span class="cat">Glyph</span>
+   <label>Style <select id="style"><option value="round">round</option><option value="flat">flat</option><option value="hair">hairline</option></select></label>
+   <label>Stroke <input id="sw" type="range" min="0.02" max="0.3" step="0.005" value="0.08"><b id="swv">0.080</b></label>
+   <label>Pad <input id="pad" type="range" min="0" max="0.35" step="0.01" value="0.1"><b id="padv">0.10</b></label>
+   <label>Fit <select id="fit"><option value="stretch" selected>stretch</option><option value="keep">keep aspect</option></select></label>
+   <label>Ink <input id="ink" type="color" value="#111111"></label>
+   <label>Paper <input id="paper" type="color" value="#ffffff"></label>
+  </div>
+  <div class="row"><span class="cat">Overlay</span>
+   <label><input id="gridlines" type="checkbox" checked> Grid</label>
+   <label><input id="boxes" type="checkbox"> Boxes</label>
+   <label><input id="hud" type="checkbox" checked> HUD</label>
+   <span id="hudopts" class="sub" style="display:inline-flex;gap:10px;align-items:center;padding-left:8px;border-left:1px solid var(--line)"><label><input id="hudA" type="checkbox" checked> A</label><label><input id="hudB" type="checkbox" checked> B</label></span>
+   <label><input id="impact" type="checkbox" checked> Impact</label>
+   <label><input id="impactColor" type="color" value="#dc281e"></label>
+   <label>Trail <select id="trail"><option value="off">off</option><option value="dot" selected>dot</option><option value="line">line</option></select></label>
+   <label><input id="lane" type="checkbox"> Lane</label>
+   <label><input id="ruler" type="checkbox" checked> Ruler</label>
+   <label><input id="labels" type="checkbox"> Labels</label>
+  </div>
+ </div>
+</header>
+<main>
+ <canvas id="stage"></canvas>
+ <footer class="hint">ouhen · glyphs: <a href="https://kanjivg.tagaini.net/">KanjiVG</a> (CC BY-SA 3.0) · see also <a href="https://ogrew.github.io/rigo/">rigo</a> / <a href="https://ogrew.github.io/naiji/">naiji</a> / <a href="https://ogrew.github.io/jigumi/">jigumi</a></footer>
+</main>
+<script src="ouhen.js"></script>
+</body></html>

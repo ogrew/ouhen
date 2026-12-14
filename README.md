@@ -1,0 +1,59 @@
+# ouhen — 往返
+
+往返（おうへん）：行って、返ること。
+
+漢字の部品を、IDC（漢字構成記述文字）の形どおりの塊にして、グリッドの上をマス単位で行き来させる。
+塊は交わり、ぶつかるたびに先頭を失って折り返し、削れきると消え、また外から生まれる。
+
+kanji components, grouped by the shape of their ideographic description character, march across a grid one cell at a time.
+when they collide they lose their front piece and turn back; worn down to nothing, they vanish and are born again from outside.
+
+## 流れるもの
+
+| 種類 | 形 | 動き |
+|---|---|---|
+| 偏 ／ 旁（⿰） | 1×2 マスを横に N 個連ねる | 偏は左から右へ、旁は右から左へ |
+| 冠 ／ 脚（⿱） | 2×1 マスを縦に N 個連ねる | 冠は上から下へ、脚は下から上へ |
+| 繞（⿺）／ 勹・気構え（⿹）／ 垂（⿸） | 2×2 の L 字を 1 マスずつずらして噛み合わせる | 繞は左下へ、勹は右上へ、垂は左上へ |
+| もんがまえ（⿵）／ うけばこ（⿶）／ はこがまえ（⿷） | 4×4 または 2×2 を 1 個 | ランダムウォーク（実験） |
+
+- N は 3〜12 のランダム。速度は塊ごとにランダム。動きはマス単位
+- 一定の確率で、縦横 2 倍の大きな塊が出る
+- ぶつかると先頭の部品を 1 個失って折り返す。削れきると消える。構えは動けない状態が続くと消える
+
+## 使い方
+
+- **❚❚ Pause / ▶ Play**（Space）・**⚄ Reset**
+- **GRID**：Grid（12〜56）、Per side（偏・旁・冠・脚の各数）、Diagonal（繞・勹・垂の各数）、Seed
+- **CHAIN**：Length、Speed、Big（大きい塊の確率）
+- **COLLIDE**：Collide、Vanish after
+- **KAMAE**（実験）：Count、Size（4×4 / 2×2 / mix）、Life、Straight
+- **GLYPH**：Style、Stroke、Pad、Fit、Ink、Paper
+- **OVERLAY**：Grid、Boxes、HUD（A：統計 / B：衝突ログ）、Impact（色を選べる）、Trail、Lane、Ruler、Labels
+
+## ファイル
+
+| file | |
+|---|---|
+| `index.html` / `ouhen.js` | 本体（Canvas 2D） |
+| `parts.json` | 部品データ（`src/build_parts.py` で生成） |
+| `mono.woff2`, `mono-bold.woff2` | JetBrains Mono (OFL 1.1) |
+| `src/build_parts.py`, `src/build_jigumi_parts.py` | 部品データの生成スクリプト |
+
+ビルド工程はない。静的ファイルをそのまま置けば動く。
+
+## データと謝辞
+
+- 字形・部品の木：[KanjiVG](https://kanjivg.tagaini.net/) © Ulrich Apel — [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+- フォント：[JetBrains Mono](https://www.jetbrains.com/lp/mono/) — SIL OFL 1.1
+
+## ライセンス
+
+コード（`*.js`, `*.html`, `src/`）は MIT License。
+`parts.json` は KanjiVG の派生物なので CC BY-SA 3.0。
+
+## 関連
+
+- [rigo](https://ogrew.github.io/rigo/) — 漢字を部品にほどき、部品を別の字へ渡す装置
+- [naiji](https://ogrew.github.io/naiji/) — IDS の骨格に字を入れ子にして、無い字を組み立てる装置
+- [jigumi](https://ogrew.github.io/jigumi/) — 漢字の部品をブロックとして敷き詰める装置
