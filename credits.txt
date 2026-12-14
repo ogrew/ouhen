@@ -1,0 +1,17 @@
+ouhen — source credits for screenshots and recordings
+
+Glyph artwork adapted using ouhen from KanjiVG.
+Copyright (C) 2009/2010/2011 Ulrich Apel.
+KanjiVG: https://kanjivg.tagaini.net/
+Kanji components are modified from the original stroke data.
+KanjiVG-derived glyph artwork: CC BY-SA 3.0 Unported
+https://creativecommons.org/licenses/by-sa/3.0/
+
+When font files are embedded or redistributed:
+Copyright 2020 The JetBrains Mono Project Authors
+https://github.com/JetBrains/JetBrainsMono
+SIL Open Font License 1.1. Include licenses/JetBrains-Mono-OFL.txt.
+
+Project and notices: https://ogrew.github.io/ouhen/credits.html
+Use the sections that apply to the material in your work.
+This template does not assign a blanket license to unrelated contributions.

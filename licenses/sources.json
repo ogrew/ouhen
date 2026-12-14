@@ -1,0 +1,16 @@
+{
+  "review_date": "2026-11-26",
+  "copied_from": "https://github.com/ogrew/jigumi/tree/main/licenses (2026-12-15, SHA-256 verified against the values below)",
+  "files": {
+    "CC-BY-SA-3.0.txt": {
+      "url": "https://creativecommons.org/licenses/by-sa/3.0/legalcode.txt",
+      "sha256": "3f941b3b89cf7b8370ceb83cc76d2120d471b58735d8ca60238a751a48d7f72f",
+      "bytes": 22240
+    },
+    "JetBrains-Mono-OFL.txt": {
+      "url": "https://raw.githubusercontent.com/JetBrains/JetBrainsMono/19371302b95d218af43299bce79ddbddd0bc364d/OFL.txt",
+      "sha256": "a76abf002c49097d146e86740a3105a5d00450b1592e820a1109a8c5680cd697",
+      "bytes": 4399
+    }
+  }
+}

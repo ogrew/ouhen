@@ -39,6 +39,7 @@ when they collide they lose their front piece and turn back; worn down to nothin
 | `parts.json` | 部品データ（`src/build_parts.py` で生成） |
 | `mono.woff2`, `mono-bold.woff2` | JetBrains Mono (OFL 1.1) |
 | `src/build_parts.py`, `src/build_jigumi_parts.py` | 部品データの生成スクリプト |
+| `credits.html`, `credits.txt`, `THIRD_PARTY_NOTICES.md`, `licenses/` | 出典・ライセンスの案内と原文 |
 
 ビルド工程はない。静的ファイルをそのまま置けば動く。
 
@@ -49,8 +50,11 @@ when they collide they lose their front piece and turn back; worn down to nothin
 
 ## ライセンス
 
-コード（`*.js`, `*.html`, `src/`）は MIT License。
-`parts.json` は KanjiVG の派生物なので CC BY-SA 3.0。
+自作コードは MIT License。外部フォント・データには、それぞれの配布条件が適用されます。
+
+[出典・第三者ライセンス](THIRD_PARTY_NOTICES.md)に、対象ファイル、著作権表示、加工内容、元データを記載しています。原文は `licenses/` に同梱しています。`parts.json` は KanjiVG の派生物なので CC BY-SA 3.0 です。
+
+書き出し機能はないため、画像・動画にクレジットは自動で入りません。スクリーンショットや画面録画を公開するときの表示例は [credits.txt](credits.txt)、画面から読める案内は [出典・ライセンス](https://ogrew.github.io/ouhen/credits.html)を参照してください。
 
 ## 関連
 

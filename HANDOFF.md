@@ -25,7 +25,13 @@ parts.json                 部品データ（src/build_parts.py で生成）
 mono*.woff2                JetBrains Mono
 src/build_parts.py         parts.json の生成（偏・旁・冠・脚を集め、囲み部品は下のスクリプトの判定を使う）
 src/build_jigumi_parts.py  jigumi と同じ囲み部品の判定（build_parts.py から呼ばれる）
+credits.html               出典・ライセンスの案内（index.html のフッターからリンク）
+credits.txt                スクリーンショット・録画を公開するときのクレジット例
+THIRD_PARTY_NOTICES.md     出典・第三者ライセンスの詳細（対象ファイル・加工内容・照合した版）
+licenses/                  ライセンス原文（CC BY-SA 3.0・OFL 1.1）と取得元（sources.json）
 ```
+
+書き出しを追加するときは、他の 3 作と同じく `export-credits.js` で出力の下部中央に `credits: ogrew.github.io/ouhen/credits.html` を入れ、credits.html・THIRD_PARTY_NOTICES.md・README の「出力」に関する記述も合わせて直すこと。
 
 ---
 
