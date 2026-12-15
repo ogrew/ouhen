@@ -131,7 +131,7 @@ function draw(){ const v=V(), G=S.c.G; OFF=v.ruler?Math.round(PX*0.05):0; CELL=(
   const lw=v.style==='hair'?Math.max(1,DPR*0.8):Math.max(1,v.sw*CELL); g.lineCap=v.style==='flat'?'butt':'round'; g.lineJoin=v.style==='flat'?'miter':'round';
   S.chains.forEach(ch=>{
     pieces(ch).forEach(([x,y])=>{ if(!boxIn(ch,x,y,G))return;
-      if(v.boxes){ g.save(); g.lineWidth=Math.max(1,DPR*0.6); g.setLineDash([3*DPR,3*DPR]); g.strokeStyle='rgba(0,0,0,0.25)'; ch.mask.forEach(([a,b])=>g.strokeRect((x+a)*CELL+0.5,(y+b)*CELL+0.5,CELL-1,CELL-1)); g.restore(); }
+      if(v.boxes){ g.save(); const bw=Math.max(1.5,DPR*1.4); g.lineWidth=bw; g.setLineDash([4*DPR,3*DPR]); g.strokeStyle='rgba(0,0,0,0.25)'; ch.mask.forEach(([a,b])=>g.strokeRect((x+a)*CELL+bw/2,(y+b)*CELL+bw/2,CELL-bw,CELL-bw)); g.restore(); } /* Boxes は Grid（細い実線）と同じ灰色のまま、線を約 2 倍に太くした破線で見分ける */
       g.lineWidth=lw*(ch.s>1?1.4:1); g.strokeStyle=v.ink;
       /* 構えは部品全体を枠にそのまま写す（門 のように腕が厚い部品を、1 マスの腕に押し込むと潰れるため）。斜めの L 字だけ腕に合わせて写す */
       const paths=glyphPaths(ch,x,y,v);
