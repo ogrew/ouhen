@@ -4,7 +4,7 @@
 //  構え（実験）：もんがまえ・うけばこ・はこがまえ。4×4、1 個ずつランダムウォーク
 // 衝突：塊はキャンバス内のマスを占有する。ぶつかったら先頭の部品を 1 個失って折り返す。削れきったら消える（構えは動けない状態が続いたら消える）
 const $=id=>document.getElementById(id);
-let PARTS=null;
+let PARTS=null, MATCH=null, BYE=null; // MATCH：偏＋旁・冠＋脚で実在する字の表（match.json）。BYE：部品名 → 部品（種類ごと）
 
 // ---------- 乱数（Seed 固定） ----------
 function rng(seed){ let a=(seed>>>0)||1; const f=()=>{ a+=0x6D2B79F5; let t=a; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; };
@@ -32,7 +32,7 @@ const VANISH=3; // 構えが動けない状態がこの歩数続いたら消え�
 function cfg(){ const nmin=Math.max(1,+$('nmin').value|0), nmax=Math.max(nmin,+$('nmax').value|0); const smin=Math.max(0.1,+$('smin').value), smax=Math.max(smin,+$('smax').value);
   const lmin=Math.max(1,+$('lmin').value|0), lmax=Math.max(lmin,+$('lmax').value|0);
   return {G:+$('grid').value,per:+$('per').value,dper:+$('dper').value,kper:+$('kper').value,seed:+$('seed').value||1,nmin,nmax,smin,smax,lmin,lmax,straight:+$('straight').value,
-    big:+$('big').value,ksmall:{big:0,small:1,mix:0.5}[$('ksize').value],mode:$('mode').value,collide:$('mode').value!=='pass',vanish:VANISH}; } // MODE：collide（衝突あり、既定）／pass（衝突なし）
+    big:+$('big').value,ksmall:{big:0,small:1,mix:0.5}[$('ksize').value],mode:$('mode').value,collide:$('mode').value!=='pass',vanish:VANISH,match:$('match').checked,affinity:+$('affinity').value}; } // MODE：collide（衝突あり、既定）／pass（衝突なし）
 function V(){ return {style:$('style').value,sw:+$('sw').value,pad:+$('pad').value,fit:$('fit').value,ink:$('ink').value,paper:$('paper').value,gridlines:$('gridlines').checked,boxes:$('boxes').checked,
   hud:$('hud').checked,hudA:$('hudA').checked,hudB:$('hudB').checked,impact:$('impact').checked,impactLast:$('impactLast').value,trail:$('trail').value,lane:$('lane').checked,ruler:$('ruler').checked,labels:$('labels').checked,impactColor:$('impactColor').value}; }
 
@@ -51,8 +51,28 @@ function newChain(c,type,now){ const t=TYPES[type], G=c.G; const pool=PARTS[t.po
     ch.phase='in'; ch.life=ri(R,c.lmin,c.lmax); }
   else { ch.v=t.v.slice(); // 先頭がキャンバス内のどこかを通るように選び、進む向きの逆へ外まで戻す
     if(t.diag){ ch.hx=ri(R,-1,G-1); ch.hy=ri(R,-1,G-1); } else if(ch.v[0]){ ch.hx=ri(R,0,G-W); ch.hy=ri(R,0,G-H); } else { ch.hx=ri(R,0,G-W); ch.hy=ri(R,0,G-H); }
-    while(boxIn(ch,ch.hx,ch.hy,G)){ ch.hx-=ch.v[0]; ch.hy-=ch.v[1]; } }
+    while(boxIn(ch,ch.hx,ch.hy,G)){ ch.hx-=ch.v[0]; ch.hy-=ch.v[1]; }
+    if(c.match&&c.affinity>0&&PAIR[type]&&R()<c.affinity)affine(c,ch); }
   ch.next=now+R()*0.8/ch.speed; return ch; }
+// --- Match（試作）：偏→ と ←旁（冠↓ と ↑脚）が正面から出会い、その組み合わせが実在する字なら「字になる」 ---
+// PAIR：種類 → {kind:表の名前, mate:相手の種類, first:左（上）側か, v:相手が進んでいるべき向き}
+const PAIR={L:{kind:'LR',mate:'R',first:true,v:[-1,0]},R:{kind:'LR',mate:'L',first:false,v:[1,0]},T:{kind:'TB',mate:'B',first:true,v:[0,-1]},B:{kind:'TB',mate:'T',first:false,v:[0,1]}};
+const mates=(kind,firstE,secondE)=>MATCH&&MATCH[kind][firstE]&&secondE!==undefined?MATCH[kind][firstE][secondE]:undefined;
+// Affinity：生まれる塊を、画面にいる相手の正面（同じレーンの反対側の外）に、字になる部品で出す
+function affine(c,ch){ const p=PAIR[ch.type], G=c.G;
+  const cands=S.chains.filter(o=>o.type===p.mate&&o.entered&&!o.dead&&o.s===1&&o.v[0]===p.v[0]&&o.v[1]===p.v[1]&&(p.first?firstOpts(p.kind,o.part.e).length:(MATCH[p.kind][o.part.e]&&Object.keys(MATCH[p.kind][o.part.e]).some(e=>BYE[ch.type][e]))));
+  if(!cands.length)return; const o=cands[Math.floor(R()*cands.length)];
+  const opts=p.first?firstOpts(p.kind,o.part.e):Object.keys(MATCH[p.kind][o.part.e]).filter(e=>BYE[ch.type][e]); if(!opts.length)return;
+  const e=opts[Math.floor(R()*opts.length)], pool=BYE[ch.type][e]; ch.part=pool[Math.floor(R()*pool.length)]; ch.s=1; ch.mask=maskOf(ch.t,1);
+  if(ch.v[0]){ ch.hy=o.hy; ch.hx=ch.v[0]>0?-1:G; } else { ch.hx=o.hx; ch.hy=ch.v[1]>0?-1:G; } }
+// 相手（旁・脚）の名前 → それと字になる偏・冠の名前（逆引き。最初に使うときに作る）
+let REV=null; function firstOpts(kind,secondE){ if(!REV){ REV={LR:{},TB:{}}; for(const k of ['LR','TB'])for(const [a,m] of Object.entries(MATCH[k]))for(const b of Object.keys(m))(REV[k][b]=REV[k][b]||[]).push(a); }
+  const fk=kind==='LR'?'L':'T'; return (REV[kind][secondE]||[]).filter(e=>BYE[fk][e]); }
+// 2 つの塊の先頭どうしが、字の形（偏が左・旁が右／冠が上・脚が下）に並んでいれば、その字を返す
+function matchOf(a,b){ if(!a||!b||a.s!==1||b.s!==1||a.walk||b.walk)return null; let f=null,g=null;
+  if(a.type==='L'&&b.type==='R'){ f=a; g=b; } else if(a.type==='R'&&b.type==='L'){ f=b; g=a; } else if(a.type==='T'&&b.type==='B'){ f=a; g=b; } else if(a.type==='B'&&b.type==='T'){ f=b; g=a; } else return null;
+  const kind=f.type==='L'?'LR':'TB'; const ok=kind==='LR'?(g.hx===f.hx+1&&g.hy===f.hy):(g.hy===f.hy+1&&g.hx===f.hx); if(!ok)return null;
+  const k=mates(kind,f.part.e,g.part.e); return k?{kind,f,g,kanji:k,x:f.hx,y:f.hy}:null; }
 
 // ---------- 占有（衝突） ----------
 let OWN=null; // マス → 塊の番号（-1 は空き）
@@ -78,10 +98,11 @@ function step(i){ const c=S.c, G=c.G, ch=S.chains[i]; const col=c.collide;
     moved=tryMove(ch.v);
     if(!moved){ // ぶつかった：先頭の部品を失い、残りで折り返す（最後尾が新しい先頭）
       if(!ch.entered){ ch.dead=true; return false; } // 入口でふさがれていたら、入らずに消えて生まれ直す
-      { const nc=cellsAt(ch,ch.hx+ch.v[0],ch.hy+ch.v[1],ch.v,G); const k=nc.find(q=>OWN[q]!==-1&&OWN[q]!==i); recImpact(ch,k!==undefined?S.chains[OWN[k]]:null,k!==undefined?k%G:ch.hx,k!==undefined?Math.floor(k/G):ch.hy); }
-      release(i); ch.n--; if(ch.n<=0){ recLast(ch); ch.dead=true; ch.vanish=true; return false; } // 削れきったら消える（最後の 1 個を失った瞬間を記録）
-      ch.hx-=ch.v[0]*ch.s; ch.hy-=ch.v[1]*ch.s; // 先頭を 1 個ぶん後ろへ（＝先頭の部品を失う）
-      const tail=pieces(ch)[ch.n-1]; ch.hx=tail[0]; ch.hy=tail[1]; ch.v=[-ch.v[0],-ch.v[1]]; claim(i); } }
+      const nc=cellsAt(ch,ch.hx+ch.v[0],ch.hy+ch.v[1],ch.v,G); const k=nc.find(q=>OWN[q]!==-1&&OWN[q]!==i), j=k!==undefined?OWN[k]:-1, other=j>=0?S.chains[j]:null;
+      const m=c.match?matchOf(ch,other):null;
+      if(m){ recMatch(m); loseHead(j); } // Match：ぶつかる代わりに字になる。両方とも先頭の部品を差し出す
+      else recImpact(ch,other,k!==undefined?k%G:ch.hx,k!==undefined?Math.floor(k/G):ch.hy);
+      if(loseHead(i))return false; } }
   if(anyIn(ch,G)){ if(!ch.entered)STATS.born++; ch.entered=true; } else if(ch.entered)ch.dead=true;
   return moved; }
 
@@ -95,10 +116,19 @@ function status(){ if(RENDERING)return; $('status').textContent=S.c.G+'×'+S.c.G
 
 // 1フレーム：時間が来た塊だけ 1 マス進める（試みる）
 let lastStatus=0;
+// 先頭の部品を 1 個失い、残りで折り返す（最後尾が新しい先頭）。削れきったら true
+function loseHead(i){ const ch=S.chains[i]; if(ch.dead)return true; release(i); ch.n--; if(ch.n<=0){ recLast(ch); ch.dead=true; ch.vanish=true; return true; } // 最後の 1 個を失った瞬間を記録
+  ch.hx-=ch.v[0]*ch.s; ch.hy-=ch.v[1]*ch.s; const tail=pieces(ch)[ch.n-1]; ch.hx=tail[0]; ch.hy=tail[1]; ch.v=[-ch.v[0],-ch.v[1]]; claim(i); return false; }
+// pass のとき：先頭どうしが字の形に並んだ瞬間を拾う（ぶつからないので、そのまますれ違う）
+let ADJ=new Set();
+function passMatches(){ const now=new Set(), heads=new Map(); S.chains.forEach((ch,i)=>{ if(!ch.dead&&ch.entered&&PAIR[ch.type])heads.set(ch.type+':'+ch.hx+','+ch.hy,i); });
+  S.chains.forEach((ch,i)=>{ if(ch.dead||!ch.entered||(ch.type!=='L'&&ch.type!=='T'))return; const j=heads.get((ch.type==='L'?'R:'+(ch.hx+1)+','+ch.hy:'B:'+ch.hx+','+(ch.hy+1))); if(j===undefined)return;
+    const key=i+'-'+j; now.add(key); if(ADJ.has(key))return; const m=matchOf(ch,S.chains[j]); if(m)recMatch(m); }); ADJ=now; }
 function tick(now){ let changed=false; const c=S.c;
-  S.chains.forEach((ch,i)=>{ let guard=0; while(now>=ch.next&&guard++<8){ step(i); ch.next+=1/ch.speed; changed=true;
+  S.chains.forEach((ch,i)=>{ if(ch.dead){ release(i); recEnd(ch); S.chains[i]=ch=newChain(c,ch.type,now); } /* 相手の Match で削れきった塊 */ let guard=0; while(now>=ch.next&&guard++<8){ step(i); ch.next+=1/ch.speed; changed=true;
       if(ch.dead){ release(i); recEnd(ch); S.chains[i]=newChain(c,ch.type,now); break; } }
     if(now-S.chains[i].next>1)S.chains[i].next=now; });
+  if(c.match&&!c.collide)passMatches();
   if(changed&&now-lastStatus>0.5){ status(); lastStatus=now; }
   return changed; }
 
@@ -132,7 +162,7 @@ function draw(vv){ const v=vv||V(), G=S.c.G; OFF=v.ruler?Math.round(PX*0.05):PAD
   g.save(); g.beginPath(); g.rect(0,0,GS,GS); g.clip(); // 格子の外は描かない
   if(v.lane)ovLane(v,G); if(v.trail!=='off')ovTrail(v,G);
   const lw=v.style==='hair'?Math.max(1,DPR*0.8):Math.max(1,v.sw*CELL); g.lineCap=v.style==='flat'?'butt':'round'; g.lineJoin=v.style==='flat'?'miter':'round';
-  S.chains.forEach(ch=>{
+  S.chains.forEach(ch=>{ if(ch.dead)return;
     pieces(ch).forEach(([x,y])=>{ if(!boxIn(ch,x,y,G))return;
       if(v.boxes){ g.save(); const bw=Math.max(1.5,DPR*1.4); g.lineWidth=bw; g.setLineDash([4*DPR,3*DPR]); g.strokeStyle='rgba(0,0,0,0.25)'; ch.mask.forEach(([a,b])=>g.strokeRect((x+a)*CELL+bw/2,(y+b)*CELL+bw/2,CELL-bw,CELL-bw)); g.restore(); } /* Boxes は Grid（細い実線）と同じ灰色のまま、線を約 2 倍に太くした破線で見分ける */
       g.lineWidth=lw*(ch.s>1?1.4:1); g.strokeStyle=v.ink;
@@ -141,6 +171,7 @@ function draw(vv){ const v=vv||V(), G=S.c.G; OFF=v.ruler?Math.round(PX*0.05):PAD
       strokePaths(paths); }); });
   // OVERLAYS（上に重ねるもの）：消すときはここの行と関数を消す
   if(v.labels)ovLabels(v,G);
+  if(S.c.match)ovMatch(v,G,lw);
   if(v.impact){ ovLast(v,G,lw); ovImpact(v,G); } // Last（最後の 1 個）も Impact の一部
   if(v.hud)ovHud(v,G);
   g.restore();
@@ -154,8 +185,8 @@ function draw(vv){ const v=vv||V(), G=S.c.G; OFF=v.ruler?Math.round(PX*0.05):PAD
 // =====================================================================
 const TYPE_JA={L:'偏',R:'旁',T:'冠',B:'脚',nyo:'繞',tsutsumi:'勹',tare:'垂',mon:'門構',uke:'凵',hako:'匚'};
 const cp=s=>'U+'+[...s][0].codePointAt(0).toString(16).toUpperCase().padStart(4,'0');
-const STATS={born:0,lost:0,vanished:0,exited:0,t0:0}; let IMPACTS=[], LASTS=[], LOG=[];
-function resetOverlays(){ Object.assign(STATS,{born:S.chains.filter(c=>c.entered).length,lost:0,vanished:0,exited:0,t0:simNow()}); IMPACTS=[]; LASTS=[]; LOG=[]; S.chains.forEach(ch=>{ ch.trail=[]; }); }
+const STATS={born:0,lost:0,vanished:0,exited:0,t0:0}; let IMPACTS=[], LASTS=[], LOG=[], MATCHES=[];
+function resetOverlays(){ Object.assign(STATS,{born:S.chains.filter(c=>c.entered).length,lost:0,vanished:0,exited:0,t0:simNow()}); IMPACTS=[]; LASTS=[]; LOG=[]; MATCHES=[]; ADJ=new Set(); STATS.matched=0; S.chains.forEach(ch=>{ ch.trail=[]; }); }
 // --- 記録用のフック（step / tick から呼ぶ） ---
 function recMove(ch){ (ch.trail=ch.trail||[]).push([ch.hx+ch.t.w*ch.s/2, ch.hy+ch.t.h*ch.s/2]); if(ch.trail.length>14)ch.trail.shift(); }
 function recImpact(ch,other,x,y){ STATS.lost++; const now=simNow(); IMPACTS.push({x,y,t:now});
@@ -163,6 +194,9 @@ function recImpact(ch,other,x,y){ STATS.lost++; const now=simNow(); IMPACTS.push
   LOG.push(a+' × '+b+' → '+ch.part.e+' −1'+(ch.n<=1?'（消滅）':'')); if(LOG.length>4)LOG.shift(); }
 // 衝突で最後の 1 個を失った瞬間：その部品の位置・形・向きを残す（Impact の Last 演出で使う）
 function recLast(ch){ LASTS.push({ch:{t:ch.t,s:ch.s,walk:ch.walk,part:ch.part,type:ch.type,mask:ch.mask},x:ch.hx,y:ch.hy,v:ch.v.slice(),t:simNow(),seed:LASTS.length+STATS.lost}); }
+// Match：字になった瞬間。2 つの部品・字・位置を残す（Match の演出と HUD・下の一覧で使う）
+function recMatch(m){ STATS.matched=(STATS.matched||0)+1; const e={kind:m.kind,f:{t:m.f.t,s:1,walk:false,part:m.f.part,type:m.f.type,mask:m.f.mask},g:{t:m.g.t,s:1,walk:false,part:m.g.part,type:m.g.type,mask:m.g.mask},kanji:m.kanji,x:m.x,y:m.y,t:simNow()};
+  MATCHES.push(e); LOG.push(m.f.part.e+' ＋ '+m.g.part.e+' → '+m.kanji+'（'+cp(m.kanji)+'）'); if(LOG.length>4)LOG.shift(); if(!RENDERING)harvest(m.kanji); }
 function recEnd(ch){ if(ch.dead&&ch.entered){ if(ch.vanish)STATS.vanished++; else STATS.exited++; } } // 入口でふさがれて入らなかった塊は数えない
 
 // --- Lane：各塊の進路を、端から端まで薄い点線で ---
@@ -194,13 +228,23 @@ const LAST_FX={
 };
 function ovLast(v,G,lw){ const fx=LAST_FX[v.impactLast], now=simNow(); LASTS=fx?LASTS.filter(e=>now-e.t<fx.dur):[]; if(!fx)return;
   g.save(); LASTS.forEach(e=>fx.draw(e,(now-e.t)/fx.dur,v,lw)); g.restore(); }
+// --- Match：字になった 2 つの部品を Impact の色で描き、2×2 の枠と「女 ＋ 子 → 好」を出す（3 秒）---
+function ovMatch(v,G,lw){ const now=simNow(), D=3; MATCHES=MATCHES.filter(e=>now-e.t<D); if(!MATCHES.length)return; g.save();
+  MATCHES.forEach(e=>{ const p=(now-e.t)/D, a=p<0.6?1:1-(p-0.6)/0.4, c=mix(v.paper,v.impactColor,a), lr=e.kind==='LR';
+    g.strokeStyle=c; g.lineWidth=lw*1.25; strokePaths(glyphPaths(e.f,e.x,e.y,v)); strokePaths(glyphPaths(e.g,lr?e.x+1:e.x,lr?e.y:e.y+1,v));
+    g.lineWidth=Math.max(1.5,DPR*1.6); g.strokeRect(e.x*CELL,e.y*CELL,2*CELL,2*CELL);
+    const fs=Math.max(10*DPR,CELL*0.42); g.font='700 '+fs+'px Mono, "Hiragino Mincho ProN", "Noto Serif JP", serif'; g.textBaseline='bottom'; const txt=e.f.part.e+'＋'+e.g.part.e+'→'+e.kanji;
+    g.lineWidth=3*DPR; g.strokeStyle=v.paper; g.strokeText(txt,e.x*CELL,e.y*CELL-2*DPR); g.fillStyle=c; g.fillText(txt,e.x*CELL,e.y*CELL-2*DPR); });
+  g.restore(); }
+// 画面の下に、この回に生まれた字を並べる（動画には入らない）
+function harvest(k){ const h=$('harvest'); if(!h)return; const sp=document.createElement('span'); sp.textContent=k; sp.title=cp(k); h.appendChild(sp); while(h.children.length>60)h.removeChild(h.firstChild); }
 // --- HUD：右上に A（統計と経過時間）、左下に B（直近 4 件の衝突ログ）。A・B は HUD が ON のときだけ出る ---
 function ovHud(v,G){ const now=simNow(), el=Math.max(0,now-STATS.t0), mm=String(Math.floor(el/60)).padStart(2,'0'), ss=String(Math.floor(el%60)).padStart(2,'0');
   const fs=Math.max(9*DPR,Math.min(13*DPR,CELL*0.36)), lh=fs*1.35, pad=6*DPR, S0=G*CELL;
   const put=(s,x,y,weight,size,col)=>{ g.font=(weight||'')+' '+size+'px Mono, ui-monospace, monospace'; g.lineWidth=3*DPR; g.strokeStyle=v.paper; g.strokeText(s,x,y); g.fillStyle=col; g.fillText(s,x,y); };
   g.save(); g.textBaseline='top';
   if(v.hudA){ // A：右上。統計と経過時間
-    g.textAlign='right'; put('chains '+S.chains.length+' · born '+STATS.born+' · lost '+STATS.lost+' · vanished '+STATS.vanished,S0-pad,pad,'700',fs,mix(v.ink,v.paper,0.25));
+    g.textAlign='right'; put('chains '+S.chains.length+' · born '+STATS.born+' · lost '+STATS.lost+' · vanished '+STATS.vanished+(S.c.match?' · matched '+(STATS.matched||0):''),S0-pad,pad,'700',fs,mix(v.ink,v.paper,0.25));
     put('t '+mm+':'+ss,S0-pad,pad+lh,'700',fs*0.92,mix(v.ink,v.paper,0.25)); }
   if(v.hudB&&LOG.length){ // B：左下。直近 4 件の衝突ログ（いちばん下が最新）
     g.textAlign='left'; g.textBaseline='bottom'; LOG.forEach((s,k)=>{ const y=S0-pad-(LOG.length-1-k)*lh; put(s,pad,y,'',fs*0.92,mix(v.ink,v.paper,k===LOG.length-1?0.3:0.5)); }); }
@@ -217,7 +261,7 @@ function simStep(){ SIM.k++; return tick(simNow()); }
 let lastHud=0, lastReal=null, acc=0;
 function loop(t){ const real=t/1000; const gap=lastReal===null?0:Math.min(0.25,real-lastReal); lastReal=real;
   if(playing&&S&&!RENDERING){ acc+=gap; let ch=false; while(acc>=DT){ acc-=DT; ch=simStep()||ch; if(REC)recTick(); } const now=simNow(), v=V();
-    if(ch||(v.impact&&(IMPACTS.length||LASTS.length))||(v.hud&&now-lastHud>0.5)){ draw(); lastHud=now; } }
+    if(ch||MATCHES.length||(v.impact&&(IMPACTS.length||LASTS.length))||(v.hud&&now-lastHud>0.5)){ draw(); lastHud=now; } }
   else acc=0;
   requestAnimationFrame(loop); }
 function setPlaying(p){ playing=p; $('playbtn').textContent=playing?'❚❚ Pause':'▶ Play'; if(S)status(); } // 止めている間は SIM が進まないので、再開してもそのまま続く
@@ -233,9 +277,9 @@ const recFrames=()=>REC?SIM.k-REC.k0:0;
 const mmss=sec=>String(Math.floor(sec/60)).padStart(2,'0')+':'+String(Math.floor(sec%60)).padStart(2,'0');
 // --- 状態の保存・復元（塊・占有・乱数・コマ・統計・重ね描きの記録） ---
 function cloneChain(ch){ return Object.assign({},ch,{v:ch.v.slice(),cells:ch.cells.slice(),trail:(ch.trail||[]).map(p=>p.slice())}); }
-function snapshot(){ return {c:S.c,chains:S.chains.map(cloneChain),own:OWN.slice(),rng:R.get(),k:SIM.k,stats:Object.assign({},STATS),impacts:IMPACTS.map(e=>Object.assign({},e)),lasts:LASTS.map(e=>Object.assign({},e)),log:LOG.slice(),lastStatus,lastHud}; }
+function snapshot(){ return {c:S.c,chains:S.chains.map(cloneChain),own:OWN.slice(),rng:R.get(),k:SIM.k,stats:Object.assign({},STATS),impacts:IMPACTS.map(e=>Object.assign({},e)),lasts:LASTS.map(e=>Object.assign({},e)),matches:MATCHES.map(e=>Object.assign({},e)),adj:[...ADJ],log:LOG.slice(),lastStatus,lastHud}; }
 function restore(sn){ S={c:sn.c,chains:sn.chains.map(cloneChain)}; OWN=sn.own.slice(); R=rng(1); R.set(sn.rng); SIM.k=sn.k; Object.assign(STATS,sn.stats);
-  IMPACTS=sn.impacts.map(e=>Object.assign({},e)); LASTS=sn.lasts.map(e=>Object.assign({},e)); LOG=sn.log.slice(); lastStatus=sn.lastStatus; lastHud=sn.lastHud; }
+  IMPACTS=sn.impacts.map(e=>Object.assign({},e)); LASTS=sn.lasts.map(e=>Object.assign({},e)); MATCHES=(sn.matches||[]).map(e=>Object.assign({},e)); ADJ=new Set(sn.adj||[]); LOG=sn.log.slice(); lastStatus=sn.lastStatus; lastHud=sn.lastHud; }
 // --- ⏺ / ■ ---
 function startRec(){ if(!S||RENDERING||REC)return; $('result').innerHTML=''; REC={snap:snapshot(),k0:SIM.k,vis:[{k:SIM.k,v:V()}]}; recUI(); }
 function endRec(){ if(!REC)return null; const r=REC; r.k1=SIM.k; REC=null; recUI(); return r; }
@@ -300,10 +344,10 @@ async function renderRec(r){ if(!r)return; const total=r.k1-r.k0; if(total<FPS/2
 // MODE ごとの説明
 const MODE_HINT={collide:'ぶつかるたびに先頭の部品を1個失って折り返す。削れきったら消える（構えは動けない状態が 3 歩続いたら消える）',
   pass:'ぶつからない。塊どうしは同じマスに重ねて描かれ、そのまま進む向きへ枠の外まで抜けていく（構えは歩き終えたら一番近い辺から抜ける）'};
-function readouts(){ $('modehint').textContent=MODE_HINT[$('mode').value]||''; $('hudopts').style.display=$('hud').checked?'inline-flex':'none'; $('impactopts').style.display=$('impact').checked?'inline-flex':'none'; $('gridv').textContent=$('grid').value; $('perv').textContent=$('per').value; $('dperv').textContent=$('dper').value; $('kperv').textContent=$('kper').value; $('straightv').textContent=(+$('straight').value).toFixed(2); $('bigv').textContent=(+$('big').value).toFixed(2); $('swv').textContent=(+$('sw').value).toFixed(3); $('padv').textContent=(+$('pad').value).toFixed(2); }
+function readouts(){ $('modehint').textContent=MODE_HINT[$('mode').value]||''; $('hudopts').style.display=$('hud').checked?'inline-flex':'none'; $('impactopts').style.display=$('impact').checked?'inline-flex':'none'; $('gridv').textContent=$('grid').value; $('perv').textContent=$('per').value; $('dperv').textContent=$('dper').value; $('kperv').textContent=$('kper').value; $('affinityv').textContent=(+$('affinity').value).toFixed(2); $('straightv').textContent=(+$('straight').value).toFixed(2); $('bigv').textContent=(+$('big').value).toFixed(2); $('swv').textContent=(+$('sw').value).toFixed(3); $('padv').textContent=(+$('pad').value).toFixed(2); }
 // 動きに関わる設定を変えると全体を作り直す。録画中なら、そこまでを書き出す
 function rebuildFromUI(){ const r=endRec(); rebuild(); if(r)renderRec(r); }
-['grid','per','dper','kper','lmin','lmax','straight','seed','nmin','nmax','smin','smax','big','mode','ksize'].forEach(k=>{ $(k).oninput=readouts; $(k).onchange=()=>{ readouts(); rebuildFromUI(); }; });
+['grid','per','dper','kper','lmin','lmax','straight','seed','nmin','nmax','smin','smax','big','mode','ksize','match','affinity'].forEach(k=>{ $(k).oninput=readouts; $(k).onchange=()=>{ readouts(); rebuildFromUI(); }; });
 ['style','sw','pad','fit','ink','paper','gridlines','boxes','hud','hudA','hudB','impact','trail','lane','ruler','labels','impactColor','impactLast'].forEach(k=>{ $(k).oninput=()=>{ readouts(); recVis(); if(S)draw(); }; $(k).onchange=$(k).oninput; });
 $('playbtn').onclick=()=>setPlaying(!playing);
 $('resetbtn').onclick=()=>{ $('seed').value=1+Math.floor(Math.random()*999999); rebuildFromUI(); };
@@ -313,4 +357,4 @@ document.addEventListener('mousedown',e=>{ if(e.target.closest&&e.target.closest
 let settingsOpen=true; $('settoggle').onclick=()=>{ settingsOpen=!settingsOpen; $('settings').style.display=settingsOpen?'':'none'; $('settoggle').classList.toggle('on',!settingsOpen); if(S){ resize(); draw(); } };
 window.addEventListener('resize',()=>{ if(S&&!RENDERING){ resize(); draw(); } });
 readouts();
-fetch('parts.json').then(r=>r.json()).then(d=>{ PARTS=d; if(innerWidth<=820)$('settoggle').click(); rebuild(); requestAnimationFrame(loop); });
+Promise.all([fetch('parts.json').then(r=>r.json()),fetch('match.json').then(r=>r.json())]).then(([d,m])=>{ PARTS=d; MATCH=m; BYE={}; for(const k of ['L','R','T','B']){ BYE[k]={}; d[k].forEach(q=>{ (BYE[k][q.e]=BYE[k][q.e]||[]).push(q); }); } if(innerWidth<=820)$('settoggle').click(); rebuild(); requestAnimationFrame(loop); });

@@ -31,6 +31,7 @@ footer a{color:var(--mute)}
 button.rec{background:#dc281e;border-color:#dc281e;color:#fff;font-variant-numeric:tabular-nums}
 body.rendering header{pointer-events:none;opacity:.45}
 .prog{width:min(92vw,520px);height:3px;background:var(--line)} .prog i{display:block;height:100%;background:var(--fg);width:0;transition:width .2s}
+#harvest{max-width:min(94vw,78vh);font:28px/1.4 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;letter-spacing:.12em;text-align:center;color:var(--fg)} #harvest:empty{display:none}
 #result{display:flex;flex-direction:column;align-items:center;gap:6px} .dl{color:var(--fg)}
 
 </style></head><body>
@@ -45,6 +46,11 @@ body.rendering header{pointer-events:none;opacity:.45}
   <div class="row"><span class="cat">Mode</span>
    <label>Mode <select id="mode"><option value="collide" selected>collide</option><option value="pass">pass</option></select></label>
    <span id="modehint" class="hint"></span>
+  </div>
+  <div class="row"><span class="cat">Match</span>
+   <label><input id="match" type="checkbox" checked> Match</label>
+   <label>Affinity <input id="affinity" type="range" min="0" max="1" step="0.05" value="0.3"><b id="affinityv">0.30</b></label>
+   <span class="hint">試作：偏→ と ←旁（冠↓ と ↑脚）が正面から出会い、その組み合わせが実在する字なら、ぶつかる代わりに字になる（両方が先頭の部品を差し出す）。Affinity：生まれる塊を、画面にいる相手の正面に、字になる部品で出す確率</span>
   </div>
   <div class="row"><span class="cat">Grid</span>
    <label>Grid <input id="grid" type="range" min="12" max="56" step="1" value="24"><b id="gridv">24</b></label>
@@ -96,6 +102,7 @@ body.rendering header{pointer-events:none;opacity:.45}
  <canvas id="stage"></canvas>
  <div class="prog" id="prog" style="display:none"><i id="bar"></i></div>
  <div id="result"></div>
+ <div id="harvest" title="この回に生まれた字"></div>
  <footer class="hint">ouhen · glyphs: <a href="https://kanjivg.tagaini.net/">KanjiVG</a> (CC BY-SA 3.0) · <a href="credits.html">出典・ライセンス</a> · see also <a href="https://ogrew.github.io/rigo/">rigo</a> / <a href="https://ogrew.github.io/naiji/">naiji</a> / <a href="https://ogrew.github.io/jigumi/">jigumi</a></footer>
 </main>
 <script src="mp4-muxer.js"></script>
