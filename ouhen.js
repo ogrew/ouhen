@@ -32,7 +32,7 @@ const VANISH=3; // 構えが動けない状態がこの歩数続いたら消え�
 function cfg(){ const nmin=Math.max(1,+$('nmin').value|0), nmax=Math.max(nmin,+$('nmax').value|0); const smin=Math.max(0.1,+$('smin').value), smax=Math.max(smin,+$('smax').value);
   const lmin=Math.max(1,+$('lmin').value|0), lmax=Math.max(lmin,+$('lmax').value|0);
   return {G:+$('grid').value,per:+$('per').value,dper:+$('dper').value,kper:+$('kper').value,seed:+$('seed').value||1,nmin,nmax,smin,smax,lmin,lmax,straight:+$('straight').value,
-    big:+$('big').value,ksmall:{big:0,small:1,mix:0.5}[$('ksize').value],collide:$('collide').checked,vanish:VANISH}; }
+    big:+$('big').value,ksmall:{big:0,small:1,mix:0.5}[$('ksize').value],mode:$('mode').value,collide:$('mode').value!=='pass',vanish:VANISH}; } // MODE：collide（衝突あり、既定）／pass（衝突なし）
 function V(){ return {style:$('style').value,sw:+$('sw').value,pad:+$('pad').value,fit:$('fit').value,ink:$('ink').value,paper:$('paper').value,gridlines:$('gridlines').checked,boxes:$('boxes').checked,
   hud:$('hud').checked,hudA:$('hudA').checked,hudB:$('hudB').checked,impact:$('impact').checked,impactLast:$('impactLast').value,trail:$('trail').value,lane:$('lane').checked,ruler:$('ruler').checked,labels:$('labels').checked,impactColor:$('impactColor').value}; }
 
@@ -297,10 +297,13 @@ async function renderRec(r){ if(!r)return; const total=r.k1-r.k0; if(total<FPS/2
   document.body.classList.remove('rendering'); $('prog').style.display='none'; resize(); draw(); }
 
 // ---------- UI ----------
-function readouts(){ $('hudopts').style.display=$('hud').checked?'inline-flex':'none'; $('impactopts').style.display=$('impact').checked?'inline-flex':'none'; $('gridv').textContent=$('grid').value; $('perv').textContent=$('per').value; $('dperv').textContent=$('dper').value; $('kperv').textContent=$('kper').value; $('straightv').textContent=(+$('straight').value).toFixed(2); $('bigv').textContent=(+$('big').value).toFixed(2); $('swv').textContent=(+$('sw').value).toFixed(3); $('padv').textContent=(+$('pad').value).toFixed(2); }
+// MODE ごとの説明
+const MODE_HINT={collide:'ぶつかるたびに先頭の部品を1個失って折り返す。削れきったら消える（構えは動けない状態が 3 歩続いたら消える）',
+  pass:'ぶつからない。塊どうしは同じマスに重ねて描かれ、そのまま進む向きへ枠の外まで抜けていく（構えは歩き終えたら一番近い辺から抜ける）'};
+function readouts(){ $('modehint').textContent=MODE_HINT[$('mode').value]||''; $('hudopts').style.display=$('hud').checked?'inline-flex':'none'; $('impactopts').style.display=$('impact').checked?'inline-flex':'none'; $('gridv').textContent=$('grid').value; $('perv').textContent=$('per').value; $('dperv').textContent=$('dper').value; $('kperv').textContent=$('kper').value; $('straightv').textContent=(+$('straight').value).toFixed(2); $('bigv').textContent=(+$('big').value).toFixed(2); $('swv').textContent=(+$('sw').value).toFixed(3); $('padv').textContent=(+$('pad').value).toFixed(2); }
 // 動きに関わる設定を変えると全体を作り直す。録画中なら、そこまでを書き出す
 function rebuildFromUI(){ const r=endRec(); rebuild(); if(r)renderRec(r); }
-['grid','per','dper','kper','lmin','lmax','straight','seed','nmin','nmax','smin','smax','big','collide','ksize'].forEach(k=>{ $(k).oninput=readouts; $(k).onchange=()=>{ readouts(); rebuildFromUI(); }; });
+['grid','per','dper','kper','lmin','lmax','straight','seed','nmin','nmax','smin','smax','big','mode','ksize'].forEach(k=>{ $(k).oninput=readouts; $(k).onchange=()=>{ readouts(); rebuildFromUI(); }; });
 ['style','sw','pad','fit','ink','paper','gridlines','boxes','hud','hudA','hudB','impact','trail','lane','ruler','labels','impactColor','impactLast'].forEach(k=>{ $(k).oninput=()=>{ readouts(); recVis(); if(S)draw(); }; $(k).onchange=$(k).oninput; });
 $('playbtn').onclick=()=>setPlaying(!playing);
 $('resetbtn').onclick=()=>{ $('seed').value=1+Math.floor(Math.random()*999999); rebuildFromUI(); };

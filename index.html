@@ -42,6 +42,10 @@ body.rendering header{pointer-events:none;opacity:.45}
   <button id="settoggle" class="toggle">Settings</button>
  </div>
  <div id="settings">
+  <div class="row"><span class="cat">Mode</span>
+   <label>Mode <select id="mode"><option value="collide" selected>collide</option><option value="pass">pass</option></select></label>
+   <span id="modehint" class="hint"></span>
+  </div>
   <div class="row"><span class="cat">Grid</span>
    <label>Grid <input id="grid" type="range" min="12" max="56" step="1" value="24"><b id="gridv">24</b></label>
    <label>Per side <input id="per" type="range" min="0" max="12" step="1" value="5"><b id="perv">5</b></label>
@@ -52,10 +56,6 @@ body.rendering header{pointer-events:none;opacity:.45}
    <label>Length <input id="nmin" type="number" min="1" max="24" value="3"> – <input id="nmax" type="number" min="1" max="24" value="12"></label>
    <label>Speed <input id="smin" type="number" min="0.2" max="30" step="0.1" value="2"> – <input id="smax" type="number" min="0.2" max="30" step="0.1" value="8"> マス/s</label>
    <label>Big <input id="big" type="range" min="0" max="0.5" step="0.01" value="0.25"><b id="bigv">0.25</b></label>
-  </div>
-  <div class="row"><span class="cat">Collide</span>
-   <label><input id="collide" type="checkbox" checked> Collide</label>
-   <span class="hint">ぶつかるたびに先頭の部品を1個失って折り返す。削れきったら消える（構えは動けない状態が 3 歩続いたら消える）</span>
   </div>
   <div class="row"><span class="cat">Kamae</span>
    <label>Count <input id="kper" type="range" min="0" max="6" step="1" value="1"><b id="kperv">1</b></label>

@@ -26,9 +26,9 @@ when they collide they lose their front piece and turn back; worn down to nothin
 ## 使い方
 
 - **❚❚ Pause / ▶ Play**（Space）・**⚄ Reset**・**⏺ Rec**（R）
+- **MODE**：collide（既定。ぶつかると先頭の部品を失って折り返し、削れきると消える。構えは動けない状態が 3 歩続いたら消える）／pass（ぶつからない。塊どうしは同じマスに重ねて描かれ、進む向きへ枠の外まで抜ける）
 - **GRID**：Grid（12〜56）、Per side（偏・旁・冠・脚の各数）、Diagonal（繞・勹・垂の各数）、Seed
 - **CHAIN**：Length、Speed、Big（大きい塊の確率）
-- **COLLIDE**：Collide（構えは動けない状態が 3 歩続いたら消える）
 - **KAMAE**（実験）：Count、Size（4×4 / 2×2 / mix）、Life、Straight
 - **GLYPH**：Style、Stroke、Pad、Fit、Ink、Paper
 - **OVERLAY**：Grid、Boxes、HUD（A：統計 / B：衝突ログ）、Impact（× の色と、塊の最後の 1 個が消えるときの演出 Last を選べる。OFF にするとどちらも出ない）、Trail、Lane、Ruler、Labels
