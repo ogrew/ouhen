@@ -11,6 +11,16 @@
       "url": "https://raw.githubusercontent.com/JetBrains/JetBrainsMono/19371302b95d218af43299bce79ddbddd0bc364d/OFL.txt",
       "sha256": "a76abf002c49097d146e86740a3105a5d00450b1592e820a1109a8c5680cd697",
       "bytes": 4399
+    },
+    "mp4-muxer-MIT.txt": {
+      "url": "https://raw.githubusercontent.com/Vanilagy/mp4-muxer/0ab3652250f12e97dde4927b4ddcb2c2f2891197/LICENSE",
+      "sha256": "75c54aae7ef6ad652f684f9dd3b71e4dcef86ccebd88cf441ceed7f5eec037c5",
+      "bytes": 1065
+    },
+    "webm-muxer-MIT.txt": {
+      "url": "https://raw.githubusercontent.com/Vanilagy/webm-muxer/403788211f11f977eeb8add7a2de6e3ca608dad7/LICENSE",
+      "sha256": "1619f937fa43f768d38d2bfb35d228258e0dffe1f71c4202b338df20e68ff680",
+      "bytes": 1065
     }
   }
 }

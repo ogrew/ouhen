@@ -28,12 +28,16 @@ canvas#stage{width:min(94vw,78vh);aspect-ratio:1;background:var(--paper);display
 #pinfo .k{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-size:16px}
 footer{padding:10px 0 18px;text-align:center}
 footer a{color:var(--mute)}
+button.rec{background:#dc281e;border-color:#dc281e;color:#fff;font-variant-numeric:tabular-nums}
+body.rendering header{pointer-events:none;opacity:.45}
+.prog{width:min(92vw,520px);height:3px;background:var(--line)} .prog i{display:block;height:100%;background:var(--fg);width:0;transition:width .2s}
+#result{display:flex;flex-direction:column;align-items:center;gap:6px} .dl{color:var(--fg)}
 
 </style></head><body>
 <header>
  <div class="bar">
   <span class="ttl">ouhen</span>
-  <button id="playbtn" title="Space">❚❚ Pause</button><button id="resetbtn">⚄ Reset</button>
+  <button id="playbtn" title="Space">❚❚ Pause</button><button id="resetbtn">⚄ Reset</button><button id="recbtn" title="R">⏺ Rec</button>
   <span id="status" class="hint">loading…</span>
   <button id="settoggle" class="toggle">Settings</button>
  </div>
@@ -80,11 +84,21 @@ footer a{color:var(--mute)}
    <label><input id="ruler" type="checkbox" checked> Ruler</label>
    <label><input id="labels" type="checkbox"> Labels</label>
   </div>
+  <div class="row"><span class="cat">Rec</span>
+   <label>Size <select id="recsize"><option value="720">720 × 720</option><option value="1080" selected>1080 × 1080</option><option value="1440">1440 × 1440</option><option value="2160">2160 × 2160</option></select></label>
+   <label>Max <input id="recmax" type="number" min="1" max="120" step="1" value="60"> s</label>
+   <label>Edges <select id="recedge"><option value="fade" selected>fade（0.5 秒）</option><option value="cut">cut</option></select></label>
+   <span class="hint">⏺ Rec（R）で録画を始め、■ で止めると、その区間を同じ動きのまま 30fps の動画（MP4、非対応なら WebM）に書き出す。Max 秒で自動で止まる（上限 120 秒）</span>
+  </div>
  </div>
 </header>
 <main>
  <canvas id="stage"></canvas>
+ <div class="prog" id="prog" style="display:none"><i id="bar"></i></div>
+ <div id="result"></div>
  <footer class="hint">ouhen · glyphs: <a href="https://kanjivg.tagaini.net/">KanjiVG</a> (CC BY-SA 3.0) · <a href="credits.html">出典・ライセンス</a> · see also <a href="https://ogrew.github.io/rigo/">rigo</a> / <a href="https://ogrew.github.io/naiji/">naiji</a> / <a href="https://ogrew.github.io/jigumi/">jigumi</a></footer>
 </main>
+<script src="mp4-muxer.js"></script>
+<script src="webm-muxer.js"></script>
 <script src="ouhen.js"></script>
 </body></html>

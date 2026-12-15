@@ -25,13 +25,16 @@ when they collide they lose their front piece and turn back; worn down to nothin
 
 ## 使い方
 
-- **❚❚ Pause / ▶ Play**（Space）・**⚄ Reset**
+- **❚❚ Pause / ▶ Play**（Space）・**⚄ Reset**・**⏺ Rec**（R）
 - **GRID**：Grid（12〜56）、Per side（偏・旁・冠・脚の各数）、Diagonal（繞・勹・垂の各数）、Seed
 - **CHAIN**：Length、Speed、Big（大きい塊の確率）
 - **COLLIDE**：Collide（構えは動けない状態が 3 歩続いたら消える）
 - **KAMAE**（実験）：Count、Size（4×4 / 2×2 / mix）、Life、Straight
 - **GLYPH**：Style、Stroke、Pad、Fit、Ink、Paper
 - **OVERLAY**：Grid、Boxes、HUD（A：統計 / B：衝突ログ）、Impact（× の色と、塊の最後の 1 個が消えるときの演出 Last を選べる。OFF にするとどちらも出ない）、Trail、Lane、Ruler、Labels
+- **REC**：Size（720〜2160 の正方形）、Max（自動で止める秒数、上限 120 秒）、Edges（fade：0.5 秒で紙の色から現れて消える／cut）
+
+**録画**：⏺ Rec を押したところから ■ までを、画面で見ていたのと同じ動きのまま、30fps の動画（MP4 / H.264、非対応なら WebM / VP9）に書き出す。動きは 1/30 秒の固定のコマで進むので、⏺ の瞬間の状態からもう一度動かし直すと同じ映像になる。録画中に切り替えた見た目の設定（Overlay・Glyph など）も反映される。動きに関わる設定（Grid・Seed など）を変えると、そこで録画を止めて書き出す
 
 ## ファイル
 
@@ -41,6 +44,7 @@ when they collide they lose their front piece and turn back; worn down to nothin
 | `parts.json` | 部品データ（`src/build_parts.py` で生成） |
 | `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | アイコン。`favicon/` の案から `node favicon/gen.js` で書き出す（`favicon/preview.html` で案と動きを見比べられる） |
 | `mono.woff2`, `mono-bold.woff2` | JetBrains Mono (OFL 1.1) |
+| `mp4-muxer.js`, `webm-muxer.js` | [mp4-muxer](https://github.com/Vanilagy/mp4-muxer), [webm-muxer](https://github.com/Vanilagy/webm-muxer) (MIT) |
 | `src/build_parts.py`, `src/build_jigumi_parts.py` | 部品データの生成スクリプト |
 | `credits.html`, `credits.txt`, `THIRD_PARTY_NOTICES.md`, `licenses/` | 出典・ライセンスの案内と原文 |
 
@@ -53,11 +57,13 @@ when they collide they lose their front piece and turn back; worn down to nothin
 
 ## ライセンス
 
-自作コードは MIT License。外部フォント・データには、それぞれの配布条件が適用されます。
+自作コードは MIT License。外部ライブラリ・フォント・データには、それぞれの配布条件が適用されます。
 
 [出典・第三者ライセンス](THIRD_PARTY_NOTICES.md)に、対象ファイル、著作権表示、加工内容、元データを記載しています。原文は `licenses/` に同梱しています。`parts.json` は KanjiVG の派生物なので CC BY-SA 3.0 です。
 
-書き出し機能はないため、画像・動画にクレジットは自動で入りません。スクリーンショットや画面録画を公開するときの表示例は [credits.txt](credits.txt)、画面から読める案内は [出典・ライセンス](https://ogrew.github.io/ouhen/credits.html)を参照してください。
+⏺ Rec で書き出した動画には、全フレームの下部中央に `credits: ogrew.github.io/ouhen/credits.html` の1行を小さく自動表示します。
+
+動画やスクリーンショットを公開するときの表示例は [credits.txt](credits.txt)、画面から読める案内は [出典・ライセンス](https://ogrew.github.io/ouhen/credits.html)を参照してください。
 
 ## 関連
 

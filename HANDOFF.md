@@ -12,7 +12,7 @@ rigo（部品をほどいて渡す）→ naiji（IDS で無い字を組む）→
 名前は ouhen（往返：行って返ること）。開発中の仮の名前は「untitled (IDC flow)」で、ファイル名は flow.js だった。
 
 UI は他の 3 作とそろえている（上部バー＋カテゴリ行の Settings、モノクロ、英語のパラメータ名、Mono フォント）。
-現状はブラウザで動き続ける作品のみ。静止画・動画の書き出しはまだない。
+ブラウザで動き続ける作品。⏺ Rec で、見ていた区間をそのまま動画（MP4 / WebM）に書き出せる。静止画の書き出しはない。
 
 ---
 
@@ -20,20 +20,21 @@ UI は他の 3 作とそろえている（上部バー＋カテゴリ行の Sett
 
 ```
 index.html                 HTML / CSS / 設定 UI
-ouhen.js                   すべてのロジック（データ読み込み・塊・衝突・描画・OVERLAY・UI）
+ouhen.js                   すべてのロジック（データ読み込み・塊・衝突・描画・OVERLAY・録画・UI）
+mp4-muxer.js / webm-muxer.js   動画コンテナ（MIT、rigo / naiji / jigumi と同じファイル）
 parts.json                 部品データ（src/build_parts.py で生成）
 mono*.woff2                JetBrains Mono
 src/build_parts.py         parts.json の生成（偏・旁・冠・脚を集め、囲み部品は下のスクリプトの判定を使う）
 src/build_jigumi_parts.py  jigumi と同じ囲み部品の判定（build_parts.py から呼ばれる）
 credits.html               出典・ライセンスの案内（index.html のフッターからリンク）
-credits.txt                スクリーンショット・録画を公開するときのクレジット例
+credits.txt                動画・スクリーンショットを公開するときのクレジット例
 THIRD_PARTY_NOTICES.md     出典・第三者ライセンスの詳細（対象ファイル・加工内容・照合した版）
-licenses/                  ライセンス原文（CC BY-SA 3.0・OFL 1.1）と取得元（sources.json）
+licenses/                  ライセンス原文（CC BY-SA 3.0・OFL 1.1・mp4/webm-muxer の MIT）と取得元（sources.json）
 favicon.svg, favicon-32.png, apple-touch-icon.png   アイコン（C3 — Pair：噛み合う 2 個の繞）
 favicon/                   アイコンの案（designs.js）と書き出し（node favicon/gen.js）、比較ページ（preview.html）
 ```
 
-書き出しを追加するときは、他の 3 作と同じく `export-credits.js` で出力の下部中央に `credits: ogrew.github.io/ouhen/credits.html` を入れ、credits.html・THIRD_PARTY_NOTICES.md・README の「出力」に関する記述も合わせて直すこと。
+他の 3 作の `export-credits.js` は SVG 用なので使っていない。動画の下部中央のクレジット 1 行は、ouhen.js の `drawCredit` が同じ文言・同じ色の決め方で Canvas に描く。
 
 ---
 
@@ -87,7 +88,7 @@ favicon/                   アイコンの案（designs.js）と書き出し（n
 - 線幅は一定。大きい塊だけ 1.4 倍
 
 ### 4.5 OVERLAY（仮実装）
-`ovLane` `ovTrail` `ovLabels` `ovImpact`（＋`ovLast`）`ovHud` `ovRuler` の独立した関数。**消すときは、関数・index.html のチェックボックス・draw() の呼び出し 1 行の 3 か所**。記録用のフック（`recMove` `recImpact` `recLast` `recEnd`）は、空にすれば残しておける。
+`ovLane` `ovTrail` `ovLabels` `ovImpact`（＋`ovLast`）`ovHud` `ovRuler` の独立した関数（録画の動画にもそのまま入る）。**消すときは、関数・index.html のチェックボックス・draw() の呼び出し 1 行の 3 か所**。記録用のフック（`recMove` `recImpact` `recLast` `recEnd`）は、空にすれば残しておける。
 - HUD：A（右上、統計と経過時間）／B（左下、直近 4 件の衝突ログ）。A・B は HUD が ON のときだけ
 - Impact：衝突したマスに × を 0.7 秒。色は自由に選べる（消えるときは紙の色へ近づく）。Impact が OFF のときは、横の色と Last の UI も隠れる
 - Last（Impact の一部）：衝突で塊の最後の 1 個を失って消える瞬間（`step` の `recLast`）に、その部品の位置で演出する。色は Impact の色。ghost と epitaph の 2 案を、Impact 横の Last で選べる（`LAST_FX`。off で Last だけを止められる）。構えが動けずに消えるときは対象外
@@ -100,11 +101,33 @@ favicon/                   アイコンの案（designs.js）と書き出し（n
 
 ---
 
+### 4.6 時間（固定のコマ）
+- 動きは 1/30 秒の固定のコマで進める（`SIM.k`、`simStep()`、`simNow()`）。ライブのループは、実時間の経過ぶんだけ `simStep()` を呼ぶ（空白は 0.25 秒で打ち切り）
+- 動きに関わる乱数はすべて `R`（Seed 固定）。`R.get()` / `R.set()` で状態を保存・復元できる
+- そのため、同じ状態から `simStep()` を同じ回数呼べば、必ず同じ動きになる（描画の回数やタイミングには左右されない。ライブと描き直しで全コマ一致することを確認済み）
+- 一時停止中は SIM が進まない。以前の「再開時に乱数で次の歩の時刻を引き直す」処理は、再現性を壊すので外した
+- Impact・Last・HUD の時計も `simNow()` で測る（録画でも同じ見え方になる）
+
+### 4.7 録画（REC）
+始まりも終わりもない作品なので、「見ていた区間」をそのまま録る設計にした。
+- ⏺ Rec（R キー）：その瞬間の状態を `snapshot()` で保存する（塊・`OWN`・乱数・コマ・統計・Impact / Last / ログ）。ボタンは `■ 00:12` になる
+- 録画中に見た目の設定（Glyph・Overlay）を変えると、そのコマと `V()` を `REC.vis` に記録する
+- ■（または Max 秒、または動きに関わる設定の変更・Reset）で止めると、`renderRec`：
+  1. いまのライブの状態を保存し、⏺ の状態を `restore()` する
+  2. 1 コマずつ：オフスクリーンの canvas（Size×Size）に `draw(v)` → Edges=fade なら最初と最後の 0.5 秒を紙の色で覆う → `drawCredit` → VideoEncoder → `simStep()`
+  3. H.264（`avc1.640028`、2160 は `avc1.640033`）を mp4-muxer で。非対応なら VP9 / VP8 を webm-muxer で。12 Mbps（1440 超は 24 Mbps）、キーフレーム 2 秒ごと
+  4. ライブの状態を戻す。書き出し中はライブを止め、上部の操作を無効にし、10 コマごとに画面にも同じコマを出す
+- `draw` は `g`・`PX`・`DPR`・`PADV` を差し替えて書き出しにも使う。動画の `DPR` は Size / 640。Ruler が OFF のときは、クレジットのために周りに 3% の余白（`PADV`）を取る
+- 上限 120 秒（`REC_MAX`、メモリ上で組み立てるため）。0.5 秒未満は書き出さない
+- 保存は `<a download>`（claude.ai の artifact 内では `claude.use('downloads')`）。ファイル名は `ouhen_24x24_s1_t01m44s_10.5s_1080.mp4`（Grid・Seed・⏺ の時刻・長さ・Size）
+- ヘッドレスの Chromium では H.264 が使えず WebM になることがある。MP4 は実ブラウザ（Chrome / Edge）で確認すること
+
 ## 5. 既知の課題・未着手のアイデア
 
 - 衝突が多い（既定設定で毎秒 20 件前後）。直交する流れどうしも交差でぶつかるため。「ぶつかるのは同じ軸だけ」などに絞る余地あり
 - うけばこ の部品が 凵 しかない
-- 書き出し（SVG / PNG / 動画）がない。他の 3 作と同じ WebCodecs の仕組みで追加できる
+- 静止画（SVG / PNG）の書き出しはない
+- 録画の追加案：区間を URL に残して作り直せるようにする／終わりを始まりに重ねてつなぎ目なく繰り返す動画にする／音（衝突のクリックなど、他の 3 作と同じ矩形波）
 - Match：偏と旁（冠と脚）がちょうど 2×2 にそろった瞬間を検出して、実在する字かどうかを出す案（naiji の ids.json を使う）
 - Debris：失った部品を灰色の残骸として残す案（rigo と同じ発想）
 

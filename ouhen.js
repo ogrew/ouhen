@@ -7,7 +7,8 @@ const $=id=>document.getElementById(id);
 let PARTS=null;
 
 // ---------- 乱数（Seed 固定） ----------
-function rng(seed){ let a=(seed>>>0)||1; return ()=>{ a+=0x6D2B79F5; let t=a; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; }; }
+function rng(seed){ let a=(seed>>>0)||1; const f=()=>{ a+=0x6D2B79F5; let t=a; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; };
+  f.get=()=>a; f.set=x=>{ a=x; }; return f; } // get/set：録画のために乱数の状態を保存・復元する
 const ri=(r,a,b)=>a+Math.floor(r()*(b-a+1));
 
 // ---------- 種類 ----------
@@ -25,6 +26,8 @@ function maskOf(t,s){ const out=[]; const W=t.w*s, H=t.h*s; const hole=t.hole?t.
 
 // ---------- 状態 ----------
 let S=null, R=null, playing=true;
+// 時間：動きは 1/30 秒の固定のコマ（SIM.k）で進める。同じ状態から始めれば必ず同じ動きになる（録画はこれで「見ていた続き」を描き直す）
+const FPS=30, DT=1/FPS; const SIM={k:0}; const simNow=()=>SIM.k*DT;
 const VANISH=3; // 構えが動けない状態がこの歩数続いたら消える（以前は Settings の Vanish after、既定 8）
 function cfg(){ const nmin=Math.max(1,+$('nmin').value|0), nmax=Math.max(nmin,+$('nmax').value|0); const smin=Math.max(0.1,+$('smin').value), smax=Math.max(smin,+$('smax').value);
   const lmin=Math.max(1,+$('lmin').value|0), lmax=Math.max(lmin,+$('lmax').value|0);
@@ -82,13 +85,13 @@ function step(i){ const c=S.c, G=c.G, ch=S.chains[i]; const col=c.collide;
   if(anyIn(ch,G)){ if(!ch.entered)STATS.born++; ch.entered=true; } else if(ch.entered)ch.dead=true;
   return moved; }
 
-function rebuild(){ const c=cfg(); R=rng(c.seed); const now=performance.now()/1000; OWN=new Int32Array(c.G*c.G).fill(-1); S={c,chains:[]};
+function rebuild(){ const c=cfg(); R=rng(c.seed); SIM.k=0; const now=0; OWN=new Int32Array(c.G*c.G).fill(-1); S={c,chains:[]};
   const add=type=>{ const i=S.chains.length; let ch=newChain(c,type,now); S.chains.push(ch);
     // 最初から画面の途中にいるように、ランダムな歩数だけ進めておく（重なりは衝突ルールが解く）
     const k=Math.floor(R()*(c.G+ (ch.walk?c.lmax:ch.n*ch.s))); for(let j=0;j<k;j++){ step(i); if(ch.dead){ release(i); S.chains[i]=ch=newChain(c,type,now); break; } } };
   ORTH.forEach(d=>{ for(let i=0;i<c.per;i++)add(d); }); DIAGS.forEach(d=>{ for(let i=0;i<c.dper;i++)add(d); }); WALKS.forEach(d=>{ for(let i=0;i<c.kper;i++)add(d); });
-  resetOverlays(); resize(); draw(); status(); }
-function status(){ $('status').textContent=S.c.G+'×'+S.c.G+' · '+S.chains.length+' chains · seed '+S.c.seed+(playing?'':' · paused'); }
+  lastStatus=-1; lastHud=-1; resetOverlays(); resize(); draw(); status(); }
+function status(){ if(RENDERING)return; $('status').textContent=S.c.G+'×'+S.c.G+' · '+S.chains.length+' chains · seed '+S.c.seed+(playing?'':' · paused'); }
 
 // 1フレーム：時間が来た塊だけ 1 マス進める（試みる）
 let lastStatus=0;
@@ -100,8 +103,8 @@ function tick(now){ let changed=false; const c=S.c;
   return changed; }
 
 // ---------- 描画 ----------
-const cv=$('stage'), g=cv.getContext('2d'); let PX=600, CELL=25, DPR=1, OFF=0;
-function resize(){ const r=cv.getBoundingClientRect(); DPR=Math.min(2,window.devicePixelRatio||1); PX=Math.round((r.width||600)*DPR); cv.width=PX; cv.height=PX; CELL=PX/S.c.G; }
+const cv=$('stage'); let g=cv.getContext('2d'), PX=600, CELL=25, DPR=1, OFF=0, PADV=0; // 録画の書き出しでは g・PX・DPR・PADV を一時的に差し替える（PADV：Ruler が OFF のときに取る余白）
+function resize(){ if(RENDERING)return; const r=cv.getBoundingClientRect(); DPR=Math.min(2,window.devicePixelRatio||1); PX=Math.round((r.width||600)*DPR); cv.width=PX; cv.height=PX; CELL=PX/S.c.G; }
 // 部品の外枠 O を枠 [x0,y0,x1,y1] に写す（stretch：縦横独立、keep：縦横比を保って中央）
 function partPaths(part,box,v){ const O=part.O; const w=Math.max(O[2]-O[0],1), h=Math.max(O[3]-O[1],1); const pd=v.pad*CELL;
   const X0=box[0]+pd, Y0=box[1]+pd, X1=box[2]-pd, Y1=box[3]-pd; let sx=(X1-X0)/w, sy=(Y1-Y0)/h, ox=X0, oy=Y0;
@@ -123,7 +126,7 @@ function mix(a,b,t){ const p=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)); con
 function glyphPaths(ch,x,y,v){ const t=ch.t, W=t.w*ch.s, H=t.h*ch.s, hole=t.hole?t.hole.map(q=>q*ch.s):null;
   return (hole&&!ch.walk)?encPaths(ch.part,x,y,W,H,hole,v):partPaths(ch.part,[x*CELL,y*CELL,(x+W)*CELL,(y+H)*CELL],v); }
 function strokePaths(paths){ g.beginPath(); paths.forEach(pts=>{ g.moveTo(pts[0][0],pts[0][1]); for(let i=1;i<pts.length;i++)g.lineTo(pts[i][0],pts[i][1]); }); g.stroke(); }
-function draw(){ const v=V(), G=S.c.G; OFF=v.ruler?Math.round(PX*0.05):0; CELL=(PX-2*OFF)/G; const GS=G*CELL;
+function draw(vv){ const v=vv||V(), G=S.c.G; OFF=v.ruler?Math.round(PX*0.05):PADV; CELL=(PX-2*OFF)/G; const GS=G*CELL;
   g.setTransform(1,0,0,1,0,0); g.fillStyle=v.paper; g.fillRect(0,0,PX,PX); g.setTransform(1,0,0,1,OFF,OFF);
   if(v.gridlines){ g.lineWidth=Math.max(1,DPR*0.6); for(let i=1;i<G;i++){ const p=Math.round(i*CELL)+0.5; g.strokeStyle=i%2?'rgba(0,0,0,0.05)':'rgba(0,0,0,0.11)'; g.beginPath(); g.moveTo(p,0); g.lineTo(p,GS); g.moveTo(0,p); g.lineTo(GS,p); g.stroke(); } }
   g.save(); g.beginPath(); g.rect(0,0,GS,GS); g.clip(); // 格子の外は描かない
@@ -152,14 +155,14 @@ function draw(){ const v=V(), G=S.c.G; OFF=v.ruler?Math.round(PX*0.05):0; CELL=(
 const TYPE_JA={L:'偏',R:'旁',T:'冠',B:'脚',nyo:'繞',tsutsumi:'勹',tare:'垂',mon:'門構',uke:'凵',hako:'匚'};
 const cp=s=>'U+'+[...s][0].codePointAt(0).toString(16).toUpperCase().padStart(4,'0');
 const STATS={born:0,lost:0,vanished:0,exited:0,t0:0}; let IMPACTS=[], LASTS=[], LOG=[];
-function resetOverlays(){ Object.assign(STATS,{born:S.chains.filter(c=>c.entered).length,lost:0,vanished:0,exited:0,t0:performance.now()/1000}); IMPACTS=[]; LASTS=[]; LOG=[]; S.chains.forEach(ch=>{ ch.trail=[]; }); }
+function resetOverlays(){ Object.assign(STATS,{born:S.chains.filter(c=>c.entered).length,lost:0,vanished:0,exited:0,t0:simNow()}); IMPACTS=[]; LASTS=[]; LOG=[]; S.chains.forEach(ch=>{ ch.trail=[]; }); }
 // --- 記録用のフック（step / tick から呼ぶ） ---
 function recMove(ch){ (ch.trail=ch.trail||[]).push([ch.hx+ch.t.w*ch.s/2, ch.hy+ch.t.h*ch.s/2]); if(ch.trail.length>14)ch.trail.shift(); }
-function recImpact(ch,other,x,y){ STATS.lost++; const now=performance.now()/1000; IMPACTS.push({x,y,t:now});
+function recImpact(ch,other,x,y){ STATS.lost++; const now=simNow(); IMPACTS.push({x,y,t:now});
   const a=TYPE_JA[ch.type]+'「'+ch.part.e+'」', b=other?TYPE_JA[other.type]+'「'+other.part.e+'」':'—';
   LOG.push(a+' × '+b+' → '+ch.part.e+' −1'+(ch.n<=1?'（消滅）':'')); if(LOG.length>4)LOG.shift(); }
 // 衝突で最後の 1 個を失った瞬間：その部品の位置・形・向きを残す（Impact の Last 演出で使う）
-function recLast(ch){ LASTS.push({ch:{t:ch.t,s:ch.s,walk:ch.walk,part:ch.part,type:ch.type,mask:ch.mask},x:ch.hx,y:ch.hy,v:ch.v.slice(),t:performance.now()/1000,seed:LASTS.length+STATS.lost}); }
+function recLast(ch){ LASTS.push({ch:{t:ch.t,s:ch.s,walk:ch.walk,part:ch.part,type:ch.type,mask:ch.mask},x:ch.hx,y:ch.hy,v:ch.v.slice(),t:simNow(),seed:LASTS.length+STATS.lost}); }
 function recEnd(ch){ if(ch.dead&&ch.entered){ if(ch.vanish)STATS.vanished++; else STATS.exited++; } } // 入口でふさがれて入らなかった塊は数えない
 
 // --- Lane：各塊の進路を、端から端まで薄い点線で ---
@@ -176,7 +179,7 @@ function ovTrail(v,G){ g.save(); S.chains.forEach(ch=>{ const tr=ch.trail; if(!t
 function ovLabels(v,G){ g.save(); const fs=Math.max(8*DPR,CELL*0.28); g.font=fs+'px Mono, ui-monospace, monospace'; g.fillStyle=mix(v.ink,v.paper,0.45); g.textBaseline='top';
   S.chains.forEach(ch=>{ const [x,y]=pieces(ch)[0]; if(!boxIn(ch,x,y,G))return; g.fillText(ch.part.e+' '+cp(ch.part.e)+(ch.walk?'':' ×'+ch.n),x*CELL+2*DPR,y*CELL-fs*1.05); }); g.restore(); }
 // --- Impact：衝突したマスに一瞬 × ---
-function ovImpact(v,G){ const now=performance.now()/1000; IMPACTS=IMPACTS.filter(e=>now-e.t<0.7); g.save(); g.lineWidth=Math.max(1.5,DPR*1.6);
+function ovImpact(v,G){ const now=simNow(); IMPACTS=IMPACTS.filter(e=>now-e.t<0.7); g.save(); g.lineWidth=Math.max(1.5,DPR*1.6);
   const ic=v.impactColor; IMPACTS.forEach(e=>{ const a=1-(now-e.t)/0.7; g.strokeStyle=mix(v.paper,ic,a); /* 色は Impact の色を選べる。消えていくときは紙の色へ */ const r=CELL*0.42, x=(e.x+0.5)*CELL, y=(e.y+0.5)*CELL; g.beginPath(); g.moveTo(x-r,y-r); g.lineTo(x+r,y+r); g.moveTo(x+r,y-r); g.lineTo(x-r,y+r); g.stroke(); }); g.restore(); }
 // --- Last：衝突で塊の最後の 1 個が消えるときの演出（Impact の一部。Impact が OFF なら出ない）。色は Impact の色、消えるときは紙の色へ ---
 // 演出は Impact 横の Last で選ぶ（ghost / epitaph）。1 つに決めたら、もう片方を LAST_FX と index.html の option から消す
@@ -189,10 +192,10 @@ const LAST_FX={
     g.font='700 '+fs+'px Mono, ui-monospace, monospace'; g.textBaseline='top'; const txt=e.ch.part.e+' '+cp(e.ch.part.e)+' ×0', tx=e.x*CELL+2*DPR, ty=e.y*CELL-fs*1.05;
     g.lineWidth=3*DPR; g.strokeStyle=v.paper; g.strokeText(txt,tx,ty); g.fillStyle=c; g.fillText(txt,tx,ty); g.restore(); }},
 };
-function ovLast(v,G,lw){ const fx=LAST_FX[v.impactLast], now=performance.now()/1000; LASTS=fx?LASTS.filter(e=>now-e.t<fx.dur):[]; if(!fx)return;
+function ovLast(v,G,lw){ const fx=LAST_FX[v.impactLast], now=simNow(); LASTS=fx?LASTS.filter(e=>now-e.t<fx.dur):[]; if(!fx)return;
   g.save(); LASTS.forEach(e=>fx.draw(e,(now-e.t)/fx.dur,v,lw)); g.restore(); }
 // --- HUD：右上に A（統計と経過時間）、左下に B（直近 4 件の衝突ログ）。A・B は HUD が ON のときだけ出る ---
-function ovHud(v,G){ const now=performance.now()/1000, el=Math.max(0,now-STATS.t0), mm=String(Math.floor(el/60)).padStart(2,'0'), ss=String(Math.floor(el%60)).padStart(2,'0');
+function ovHud(v,G){ const now=simNow(), el=Math.max(0,now-STATS.t0), mm=String(Math.floor(el/60)).padStart(2,'0'), ss=String(Math.floor(el%60)).padStart(2,'0');
   const fs=Math.max(9*DPR,Math.min(13*DPR,CELL*0.36)), lh=fs*1.35, pad=6*DPR, S0=G*CELL;
   const put=(s,x,y,weight,size,col)=>{ g.font=(weight||'')+' '+size+'px Mono, ui-monospace, monospace'; g.lineWidth=3*DPR; g.strokeStyle=v.paper; g.strokeText(s,x,y); g.fillStyle=col; g.fillText(s,x,y); };
   g.save(); g.textBaseline='top';
@@ -208,18 +211,103 @@ function ovRuler(v,G){ g.save(); const c=mix(v.ink,v.paper,0.5); g.strokeStyle=c
   g.textBaseline='bottom'; for(let i=0;i<=G;i+=4){ g.textAlign='left'; g.fillText(String(i),i*CELL+2*DPR,-3*DPR-OFF*0.2); g.textAlign='right'; g.fillText(String(i),-3*DPR-OFF*0.2,i*CELL+fs+2*DPR); } g.restore(); }
 
 // ---------- ループ ----------
-let lastHud=0; function loop(){ if(playing&&S){ const now=performance.now()/1000; const ch=tick(now); const v=V(); if(ch||(v.impact&&(IMPACTS.length||LASTS.length))||(v.hud&&now-lastHud>0.5)){ draw(); lastHud=now; } } requestAnimationFrame(loop); }
-function setPlaying(p){ playing=p; $('playbtn').textContent=playing?'❚❚ Pause':'▶ Play'; if(playing&&S){ const now=performance.now()/1000; S.chains.forEach(ch=>{ ch.next=now+R()/ch.speed; }); } if(S)status(); }
+// 1 コマ進める（ライブも録画の書き出しも、これだけで動きを進める）
+function simStep(){ SIM.k++; return tick(simNow()); }
+// ライブ：実時間の経過ぶんだけ固定のコマを進める（タブが隠れていた間などの大きな空白は 0.25 秒で打ち切る＝その間は止まっていたことにする）
+let lastHud=0, lastReal=null, acc=0;
+function loop(t){ const real=t/1000; const gap=lastReal===null?0:Math.min(0.25,real-lastReal); lastReal=real;
+  if(playing&&S&&!RENDERING){ acc+=gap; let ch=false; while(acc>=DT){ acc-=DT; ch=simStep()||ch; if(REC)recTick(); } const now=simNow(), v=V();
+    if(ch||(v.impact&&(IMPACTS.length||LASTS.length))||(v.hud&&now-lastHud>0.5)){ draw(); lastHud=now; } }
+  else acc=0;
+  requestAnimationFrame(loop); }
+function setPlaying(p){ playing=p; $('playbtn').textContent=playing?'❚❚ Pause':'▶ Play'; if(S)status(); } // 止めている間は SIM が進まないので、再開してもそのまま続く
+
+// =====================================================================
+// 録画（REC）。⏺ を押した瞬間の状態を保存し、■ までのコマ数を数える。
+// ■ のあと、保存した状態から同じ動きを 1 コマずつ描き直して、30fps の動画（MP4、非対応なら WebM）に書き出す。
+// 動きは固定のコマで進むので、書き出した動画は画面で見ていたものと同じになる。見た目の設定の切り替えも、コマごとに記録して反映する。
+// =====================================================================
+let RENDERING=false, REC=null;
+const REC_MAX=120; // 録画の上限（秒）。動画をメモリ上で組み立てるため
+const recFrames=()=>REC?SIM.k-REC.k0:0;
+const mmss=sec=>String(Math.floor(sec/60)).padStart(2,'0')+':'+String(Math.floor(sec%60)).padStart(2,'0');
+// --- 状態の保存・復元（塊・占有・乱数・コマ・統計・重ね描きの記録） ---
+function cloneChain(ch){ return Object.assign({},ch,{v:ch.v.slice(),cells:ch.cells.slice(),trail:(ch.trail||[]).map(p=>p.slice())}); }
+function snapshot(){ return {c:S.c,chains:S.chains.map(cloneChain),own:OWN.slice(),rng:R.get(),k:SIM.k,stats:Object.assign({},STATS),impacts:IMPACTS.map(e=>Object.assign({},e)),lasts:LASTS.map(e=>Object.assign({},e)),log:LOG.slice(),lastStatus,lastHud}; }
+function restore(sn){ S={c:sn.c,chains:sn.chains.map(cloneChain)}; OWN=sn.own.slice(); R=rng(1); R.set(sn.rng); SIM.k=sn.k; Object.assign(STATS,sn.stats);
+  IMPACTS=sn.impacts.map(e=>Object.assign({},e)); LASTS=sn.lasts.map(e=>Object.assign({},e)); LOG=sn.log.slice(); lastStatus=sn.lastStatus; lastHud=sn.lastHud; }
+// --- ⏺ / ■ ---
+function startRec(){ if(!S||RENDERING||REC)return; $('result').innerHTML=''; REC={snap:snapshot(),k0:SIM.k,vis:[{k:SIM.k,v:V()}]}; recUI(); }
+function endRec(){ if(!REC)return null; const r=REC; r.k1=SIM.k; REC=null; recUI(); return r; }
+function recVis(){ if(!REC)return; const e={k:SIM.k,v:V()}; const last=REC.vis[REC.vis.length-1]; if(last.k===e.k)REC.vis[REC.vis.length-1]=e; else REC.vis.push(e); } // 見た目の設定を切り替えたコマを記録
+function recTick(){ if(recFrames()>=Math.round(Math.min(REC_MAX,Math.max(1,+$('recmax').value||REC_MAX))*FPS))renderRec(endRec()); else if(recFrames()%15===0)recUI(); }
+function recUI(){ const b=$('recbtn'); if(REC){ b.textContent='■ '+mmss(recFrames()/FPS); b.classList.add('rec'); b.title='録画を止めて書き出す（R）'; }
+  else { b.textContent='⏺ Rec'; b.classList.remove('rec'); b.title='ここから録画（R）。■ で止めると、同じ動きを動画に書き出す'; } }
+function toggleRec(){ if(RENDERING)return; if(REC)renderRec(endRec()); else startRec(); }
+// --- 書き出し ---
+let downloads=null; (async()=>{try{if(window.claude&&claude.use){downloads=await claude.use('downloads');}}catch(e){downloads=null;}})();
+async function pickCodecs(W,H,fps){ if(!('VideoEncoder' in window))return null;
+  const tryV=async c=>{ try{ return (await VideoEncoder.isConfigSupported({codec:c,width:W,height:H,framerate:fps,bitrate:12_000_000})).supported; }catch(e){ return false; } };
+  const v264=W>1920?'avc1.640033':'avc1.640028';
+  if(await tryV(v264))return {container:'mp4',v:v264};
+  if(await tryV('avc1.4d0028'))return {container:'mp4',v:'avc1.4d0028'};
+  if(await tryV('vp09.00.40.08'))return {container:'webm',v:'vp09.00.40.08'};
+  if(await tryV('vp8'))return {container:'webm',v:'vp8'};
+  return null; }
+// 下端中央のクレジット 1 行（rigo / naiji / jigumi の export-credits.js と同じ文言・同じ色の決め方。ouhen は Canvas なのでここで描く）
+const CREDIT='credits: ogrew.github.io/ouhen/credits.html';
+function creditColor(paper){ const rgb=/^#[0-9a-f]{6}$/i.test(paper)?paper.slice(1).match(/../g).map(x=>parseInt(x,16)):[255,255,255];
+  const lin=rgb.map(x=>{ x/=255; return x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4; }); const light=lin[0]*0.2126+lin[1]*0.7152+lin[2]*0.0722, ink=light>0.179?0:255;
+  return 'rgb('+rgb.map(x=>Math.round(ink*0.8+x*0.2)).join(',')+')'; }
+function drawCredit(ctx,W,margin,paper){ const size=Math.min(W*0.0105,margin*0.65); ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.font=size+'px Mono, ui-monospace, Menlo, monospace'; ctx.fillStyle=creditColor(paper);
+  ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(CREDIT,W/2,W-margin*0.4); ctx.restore(); } // Ruler の目盛りより少し下（余白の下寄り）
+const vname=(r,ext,W)=>'ouhen_'+r.snap.c.G+'x'+r.snap.c.G+'_s'+r.snap.c.seed+'_t'+mmss(r.k0/FPS).replace(':','m')+'s_'+((r.k1-r.k0)/FPS).toFixed(1)+'s_'+W+'.'+ext;
+async function renderRec(r){ if(!r)return; const total=r.k1-r.k0; if(total<FPS/2){ $('status').textContent='録画が短すぎるため書き出しませんでした（0.5 秒未満）'; return; }
+  const W=+$('recsize').value, fade=$('recedge').value==='fade'?Math.min(Math.round(FPS*0.5),Math.floor(total/3)):0;
+  const codecs=await pickCodecs(W,W,FPS); if(!codecs){ $('status').textContent='このブラウザでは動画を書き出せません（WebCodecs 非対応）。Chrome / Edge をお使いください'; return; }
+  try{ await document.fonts.load('10px Mono'); }catch(e){}
+  RENDERING=true; document.body.classList.add('rendering'); $('prog').style.display=''; $('bar').style.width='0%'; $('result').innerHTML='';
+  const live=snapshot(), sw={g,PX,DPR,PADV}; const off=document.createElement('canvas'); off.width=off.height=W; const og=off.getContext('2d');
+  const isMp4=codecs.container==='mp4'; let muxer,target;
+  if(isMp4){ target=new Mp4Muxer.ArrayBufferTarget(); muxer=new Mp4Muxer.Muxer({target,video:{codec:'avc',width:W,height:W},fastStart:'in-memory'}); }
+  else { target=new WebMMuxer.ArrayBufferTarget(); muxer=new WebMMuxer.Muxer({target,video:{codec:codecs.v.startsWith('vp8')?'V_VP8':'V_VP9',width:W,height:W,frameRate:FPS}}); }
+  let failed=null; const venc=new VideoEncoder({output:(ch,meta)=>muxer.addVideoChunk(ch,meta),error:e=>{failed=e;}});
+  venc.configure({codec:codecs.v,width:W,height:W,framerate:FPS,bitrate:W>1440?24_000_000:12_000_000,...(isMp4?{avc:{format:'avc'}}:{})});
+  const visAt=k=>{ let v=r.vis[0].v; for(const e of r.vis){ if(e.k<=k)v=e.v; else break; } return v; };
+  const onScreen=v=>{ g=sw.g; PX=sw.PX; DPR=sw.DPR; PADV=0; draw(v); }; // 10 コマごとに画面にも同じコマを出す
+  try{
+    restore(r.snap); const t0=performance.now();
+    for(let f=0;f<total;f++){ if(failed)throw failed; const v=visAt(SIM.k);
+      g=og; PX=W; DPR=W/640; PADV=v.ruler?0:Math.round(W*0.03); draw(v);
+      const margin=v.ruler?Math.round(W*0.05):PADV;
+      if(fade){ const a=f<fade?1-f/fade:(f>=total-fade?(f-(total-fade)+1)/fade:0); if(a>0){ og.save(); og.setTransform(1,0,0,1,0,0); og.globalAlpha=Math.min(1,a); og.fillStyle=v.paper; og.fillRect(0,0,W,W); og.restore(); } }
+      drawCredit(og,W,margin,v.paper);
+      const vf=new VideoFrame(off,{timestamp:Math.round(f*1e6/FPS),duration:Math.round(1e6/FPS)}); venc.encode(vf,{keyFrame:f%(FPS*2)===0}); vf.close();
+      while(venc.encodeQueueSize>6)await new Promise(res=>setTimeout(res,5));
+      if(f%10===0){ onScreen(v); const pc=Math.round((f+1)/total*100); $('bar').style.width=pc+'%'; const el=(performance.now()-t0)/1000; $('status').textContent='rendering '+(f+1)+'/'+total+'  '+pc+'%  残り約 '+Math.ceil(el/(f+1)*(total-f-1))+'s'; await new Promise(res=>setTimeout(res,0)); }
+      simStep(); }
+    await venc.flush(); venc.close(); muxer.finalize();
+    const blob=new Blob([target.buffer],{type:isMp4?'video/mp4':'video/webm'}); const name=vname(r,isMp4?'mp4':'webm',W); const url=URL.createObjectURL(blob);
+    const vid=document.createElement('video'); vid.controls=true; vid.loop=true; vid.src=url; vid.style.width='min(60vw,420px)'; $('result').appendChild(vid);
+    const info=document.createElement('div'); info.className='hint'; info.textContent=name+'  ('+(blob.size/1048576).toFixed(1)+' MB, '+codecs.container.toUpperCase()+' '+codecs.v+', '+total+' frames @'+FPS+'fps)'; $('result').appendChild(info);
+    let saved=false; if(downloads){ try{ await downloads.save({filename:name,data:blob}); saved=true; }catch(e){} }
+    if(!saved){ const a=document.createElement('a'); a.href=url; a.download=name; a.textContent='⤓ Download '+name; a.className='dl'; $('result').appendChild(a); try{a.click();}catch(e){} }
+    $('bar').style.width='100%'; RENDERING=false; restore(live); g=sw.g; PX=sw.PX; DPR=sw.DPR; PADV=0; status(); $('status').textContent+=' · saved '+(total/FPS).toFixed(1)+'s';
+  }catch(e){ console.error(e); RENDERING=false; restore(live); g=sw.g; PX=sw.PX; DPR=sw.DPR; PADV=0; $('status').textContent='render failed: '+(e&&e.message||e); }
+  document.body.classList.remove('rendering'); $('prog').style.display='none'; resize(); draw(); }
 
 // ---------- UI ----------
 function readouts(){ $('hudopts').style.display=$('hud').checked?'inline-flex':'none'; $('impactopts').style.display=$('impact').checked?'inline-flex':'none'; $('gridv').textContent=$('grid').value; $('perv').textContent=$('per').value; $('dperv').textContent=$('dper').value; $('kperv').textContent=$('kper').value; $('straightv').textContent=(+$('straight').value).toFixed(2); $('bigv').textContent=(+$('big').value).toFixed(2); $('swv').textContent=(+$('sw').value).toFixed(3); $('padv').textContent=(+$('pad').value).toFixed(2); }
-['grid','per','dper','kper','lmin','lmax','straight','seed','nmin','nmax','smin','smax','big','collide','ksize'].forEach(k=>{ $(k).oninput=readouts; $(k).onchange=()=>{ readouts(); rebuild(); }; });
-['style','sw','pad','fit','ink','paper','gridlines','boxes','hud','hudA','hudB','impact','trail','lane','ruler','labels','impactColor','impactLast'].forEach(k=>{ $(k).oninput=()=>{ readouts(); if(S)draw(); }; $(k).onchange=$(k).oninput; });
+// 動きに関わる設定を変えると全体を作り直す。録画中なら、そこまでを書き出す
+function rebuildFromUI(){ const r=endRec(); rebuild(); if(r)renderRec(r); }
+['grid','per','dper','kper','lmin','lmax','straight','seed','nmin','nmax','smin','smax','big','collide','ksize'].forEach(k=>{ $(k).oninput=readouts; $(k).onchange=()=>{ readouts(); rebuildFromUI(); }; });
+['style','sw','pad','fit','ink','paper','gridlines','boxes','hud','hudA','hudB','impact','trail','lane','ruler','labels','impactColor','impactLast'].forEach(k=>{ $(k).oninput=()=>{ readouts(); recVis(); if(S)draw(); }; $(k).onchange=$(k).oninput; });
 $('playbtn').onclick=()=>setPlaying(!playing);
-$('resetbtn').onclick=()=>{ $('seed').value=1+Math.floor(Math.random()*999999); rebuild(); };
-document.addEventListener('keydown',e=>{ if(e.code==='Space'&&!['INPUT','SELECT'].includes(e.target.tagName)){ e.preventDefault(); setPlaying(!playing); } });
+$('resetbtn').onclick=()=>{ $('seed').value=1+Math.floor(Math.random()*999999); rebuildFromUI(); };
+$('recbtn').onclick=toggleRec; recUI();
+document.addEventListener('keydown',e=>{ if(['INPUT','SELECT'].includes(e.target.tagName)||e.metaKey||e.ctrlKey||e.altKey)return; if(e.code==='Space'){ e.preventDefault(); if(!RENDERING)setPlaying(!playing); } else if(e.code==='KeyR'){ e.preventDefault(); toggleRec(); } });
 document.addEventListener('mousedown',e=>{ if(e.target.closest&&e.target.closest('button'))e.preventDefault(); },true);
 let settingsOpen=true; $('settoggle').onclick=()=>{ settingsOpen=!settingsOpen; $('settings').style.display=settingsOpen?'':'none'; $('settoggle').classList.toggle('on',!settingsOpen); if(S){ resize(); draw(); } };
-window.addEventListener('resize',()=>{ if(S){ resize(); draw(); } });
+window.addEventListener('resize',()=>{ if(S&&!RENDERING){ resize(); draw(); } });
 readouts();
 fetch('parts.json').then(r=>r.json()).then(d=>{ PARTS=d; if(innerWidth<=820)$('settoggle').click(); rebuild(); requestAnimationFrame(loop); });

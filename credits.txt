@@ -1,4 +1,4 @@
-ouhen — source credits for screenshots and recordings
+ouhen — source credits for exported video, screenshots and recordings
 
 Glyph artwork adapted using ouhen from KanjiVG.
 Copyright (C) 2009/2010/2011 Ulrich Apel.
