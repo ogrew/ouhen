@@ -37,6 +37,7 @@ when they collide they lose their front piece and turn back; worn down to nothin
 |---|---|
 | `index.html` / `ouhen.js` | 本体（Canvas 2D） |
 | `parts.json` | 部品データ（`src/build_parts.py` で生成） |
+| `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | アイコン。`favicon/` の案から `node favicon/gen.js` で書き出す（`favicon/preview.html` で案と動きを見比べられる） |
 | `mono.woff2`, `mono-bold.woff2` | JetBrains Mono (OFL 1.1) |
 | `src/build_parts.py`, `src/build_jigumi_parts.py` | 部品データの生成スクリプト |
 | `credits.html`, `credits.txt`, `THIRD_PARTY_NOTICES.md`, `licenses/` | 出典・ライセンスの案内と原文 |

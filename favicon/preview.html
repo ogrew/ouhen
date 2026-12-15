@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>ouhen favicon</title>
+<style>
+body{margin:0;background:#f6f6f6;color:#111;font:12px system-ui,-apple-system,"Noto Sans JP",sans-serif}
+main{padding:24px;display:grid;gap:20px;max-width:900px}
+.card{background:#fff;border:1px solid #dcdcdc;padding:18px;display:grid;grid-template-columns:repeat(2,160px) 1fr;gap:20px;align-items:start}
+.big{width:160px;height:160px;border:1px solid #eee;display:block}
+.cap{font:10px ui-monospace,monospace;color:#8a8a8a;margin-top:4px;text-align:center;letter-spacing:.08em}
+h2{font:700 11px ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;margin:0 0 6px}
+p{margin:0 0 12px;line-height:1.7;color:#444}
+.sizes{display:flex;gap:14px;align-items:end;flex-wrap:wrap}
+.sizes figure{margin:0;text-align:center;color:#8a8a8a;font:10px ui-monospace,monospace}
+canvas.px{image-rendering:pixelated;width:64px;height:64px;border:1px solid #eee;display:block;margin-bottom:4px}
+.tabs{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.tab{display:flex;gap:8px;align-items:center;padding:7px 12px;border-radius:8px 8px 0 0;width:150px}
+.tab.light{background:#f1f1f1}
+.tab.dark{background:#35363a;color:#eee}
+.tab img{width:16px;height:16px}
+@media (max-width:720px){.card{grid-template-columns:1fr 1fr}.card>div:last-child{grid-column:1/-1}}
+</style></head><body><main id="m"></main>
+<script src="designs.js"></script>
+<script>
+// motion はコマを補間せずに切り替える（ouhen の動きはマス単位）
+const {D, svg} = OUHEN_FAV, m = document.getElementById('m'), live = [];
+for (const d of D) {
+  const url = 'data:image/svg+xml,' + encodeURIComponent(svg(d));
+  const c = document.createElement('div'); c.className = 'card';
+  c.innerHTML = `<div><img class="big" src="${url}"><div class="cap">favicon</div></div>
+    <div><img class="big anim"><div class="cap">motion</div></div>
+    <div><h2>${d.name}</h2><p>${d.desc}</p><div class="sizes"></div>
+    <div class="tabs"><div class="tab light"><img src="${url}">ouhen</div><div class="tab dark"><img src="${url}">ouhen</div></div></div>`;
+  m.appendChild(c);
+  const img = new Image(); img.onload = () => [16, 32, 48].forEach(s => {
+    const fg = document.createElement('figure'), cv = document.createElement('canvas');
+    cv.className = 'px'; cv.width = cv.height = s; cv.getContext('2d').drawImage(img, 0, 0, s, s);
+    fg.append(cv, s + 'px'); c.querySelector('.sizes').appendChild(fg);
+  }); img.src = url;
+  live.push({d, el: c.querySelector('.anim'), urls: d.frames.map((_, f) => 'data:image/svg+xml,' + encodeURIComponent(svg(d, f)))});
+}
+let n = 0;
+function step() { for (const {el, urls} of live) el.src = urls[n % urls.length]; n++; }
+step(); setInterval(step, 420);
+</script></body></html>
