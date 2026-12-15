@@ -1,4 +1,4 @@
-"""match.json を作る：偏＋旁（⿰）・冠＋脚（⿱）の組み合わせで実在する字の表（ouhen の Match 用、試作）。
+"""match.json を作る：偏＋旁（⿰）・冠＋脚（⿱）の組み合わせで実在する字の表（ouhen の Match 用）。
 
 使い方:  python src/build_match.py  kvg_all.json  parts.json  match.json
 

@@ -50,7 +50,7 @@ body.rendering header{pointer-events:none;opacity:.45}
   <div class="row"><span class="cat">Match</span>
    <label><input id="match" type="checkbox" checked> Match</label>
    <label>Affinity <input id="affinity" type="range" min="0" max="1" step="0.05" value="0.3"><b id="affinityv">0.30</b></label>
-   <span class="hint">試作：偏→ と ←旁（冠↓ と ↑脚）が正面から出会い、その組み合わせが実在する字なら、ぶつかる代わりに字になる（両方が先頭の部品を差し出す）。Affinity：生まれる塊を、画面にいる相手の正面に、字になる部品で出す確率</span>
+   <span class="hint">偏→ と ←旁（冠↓ と ↑脚）が正面から出会い、その組み合わせが実在する字なら、ぶつかる代わりに字になる（両方が先頭の部品を差し出す）。Affinity：生まれる塊を、画面にいる相手の正面に、字になる部品で出す確率</span>
   </div>
   <div class="row"><span class="cat">Grid</span>
    <label>Grid <input id="grid" type="range" min="12" max="56" step="1" value="24"><b id="gridv">24</b></label>
@@ -89,6 +89,11 @@ body.rendering header{pointer-events:none;opacity:.45}
    <label><input id="lane" type="checkbox"> Lane</label>
    <label><input id="ruler" type="checkbox" checked> Ruler</label>
    <label><input id="labels" type="checkbox"> Labels</label>
+  </div>
+  <div class="row"><span class="cat">Sound</span>
+   <label><input id="sound" type="checkbox"> Sound</label>
+   <span id="soundopts" class="sub" style="display:none;gap:10px;align-items:center;padding-left:8px;border-left:1px solid var(--line)"><label>Volume <input id="vol" type="range" min="0.2" max="2" step="0.05" value="1"><b id="volv">1.00</b></label></span>
+   <span class="hint">ぶつかって削れる音（上・左の列ほど高い。最後の 1 個は低く長く）と、字になる音（字ごとに決まった和音）。ON のまま録画すると動画にも入る</span>
   </div>
   <div class="row"><span class="cat">Rec</span>
    <label>Size <select id="recsize"><option value="720">720 × 720</option><option value="1080" selected>1080 × 1080</option><option value="1440">1440 × 1440</option><option value="2160">2160 × 2160</option></select></label>
