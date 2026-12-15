@@ -24,6 +24,7 @@ ouhen.js                   すべてのロジック（データ読み込み・�
 mp4-muxer.js / webm-muxer.js   動画コンテナ（MIT、rigo / naiji / jigumi と同じファイル）
 parts.json                 部品データ（src/build_parts.py で生成）
 match.json                 Match の表：偏＋旁・冠＋脚 → 実在する字（src/build_match.py で生成）
+match-glyphs.json          Match でできる字そのものの画（同じスクリプトで生成、約 3.6 MB。起動のあとで読み込む）
 mono*.woff2                JetBrains Mono
 src/build_parts.py         parts.json の生成（偏・旁・冠・脚を集め、囲み部品は下のスクリプトの判定を使う）
 src/build_jigumi_parts.py  jigumi と同じ囲み部品の判定（build_parts.py から呼ばれる）
@@ -131,7 +132,7 @@ favicon/                   アイコンの案（designs.js）と書き出し（n
 - pass では、先頭どうしが字の形に並んだ瞬間を `passMatches` が拾う（`ADJ` で同じ組の重複を防ぐ）。そのまますれ違う
 - 自然に起きるのは 3 分に 1 回ほど（偏と旁が並ぶのは 1 分に約 23 回、組み合わせが字になるのは約 1.3%）。そこで **Affinity**：偏・旁・冠・脚の塊が生まれるとき、その確率で `affine` が、画面にいて向かってくる相手を 1 つ選び、同じ行（列）の反対側の外から、字になる部品で出す。部品は相手と字になる名前の中から一様に選ぶ（部品の Pool は絞らない：むずかしい字も出る、というのはユーザーの希望）
 - 既定（Affinity 0.3）で、collide は毎分 15 字前後、pass は毎分 40 字前後
-- 演出（`ovMatch`）：2 つの部品を Impact の色で太めに描き、2×2 の枠と「音＋召→韶」を 3 秒。HUD A に matched、HUD B のログに「音 ＋ 召 → 韶（U+97F6）」。画面の下の `#harvest` に生まれた字を並べる（動画には入らない）
+- 演出（`ovMatch`）：字になった 2×2 のマスに、**完成した字そのもの**（`match-glyphs.json`、KanjiVG の字の画）を Impact の色で描き（線は大きい塊と同じ 1.4 倍）、2×2 の枠と「音＋召→韶」を 3 秒。`match-glyphs.json` は起動を遅らせないよう後から読み込み、読み込めるまでは 2 つの部品を並べて描く。録画は読み込みを待ってから書き出す。HUD A に matched、HUD B のログに「音 ＋ 召 → 韶（U+97F6）」。画面の下の `#harvest` に生まれた字を並べる（動画には入らない）
 - Match・Affinity を変えると全体を作り直す
 
 ### 4.9 音（Sound）

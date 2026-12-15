@@ -4,7 +4,7 @@
 //  構え（実験）：もんがまえ・うけばこ・はこがまえ。4×4、1 個ずつランダムウォーク
 // 衝突：塊はキャンバス内のマスを占有する。ぶつかったら先頭の部品を 1 個失って折り返す。削れきったら消える（構えは動けない状態が続いたら消える）
 const $=id=>document.getElementById(id);
-let PARTS=null, MATCH=null, BYE=null; // MATCH：偏＋旁・冠＋脚で実在する字の表（match.json）。BYE：部品名 → 部品（種類ごと）
+let PARTS=null, MATCH=null, BYE=null, GLYPHS=null, GLYPHS_P=null; // GLYPHS：Match でできる字そのものの画（match-glyphs.json、起動のあとで読み込む） // MATCH：偏＋旁・冠＋脚で実在する字の表（match.json）。BYE：部品名 → 部品（種類ごと）
 
 // ---------- 乱数（Seed 固定） ----------
 function rng(seed){ let a=(seed>>>0)||1; const f=()=>{ a+=0x6D2B79F5; let t=a; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; };
@@ -228,10 +228,13 @@ const LAST_FX={
 };
 function ovLast(v,G,lw){ const fx=LAST_FX[v.impactLast], now=simNow(); LASTS=fx?LASTS.filter(e=>now-e.t<fx.dur):[]; if(!fx)return;
   g.save(); LASTS.forEach(e=>fx.draw(e,(now-e.t)/fx.dur,v,lw)); g.restore(); }
-// --- Match：字になった 2 つの部品を Impact の色で描き、2×2 の枠と「女 ＋ 子 → 好」を出す（3 秒）---
+// --- Match：字になった 2×2 のマスに、完成した字そのものを Impact の色で描き、枠と「女＋子→好」を出す（3 秒）---
+// 字の画（GLYPHS）がまだ読み込めていないときだけ、2 つの部品を並べて描く
 function ovMatch(v,G,lw){ const now=simNow(), D=3; MATCHES=MATCHES.filter(e=>now-e.t<D); if(!MATCHES.length)return; g.save();
-  MATCHES.forEach(e=>{ const p=(now-e.t)/D, a=p<0.6?1:1-(p-0.6)/0.4, c=mix(v.paper,v.impactColor,a), lr=e.kind==='LR';
-    g.strokeStyle=c; g.lineWidth=lw*1.25; strokePaths(glyphPaths(e.f,e.x,e.y,v)); strokePaths(glyphPaths(e.g,lr?e.x+1:e.x,lr?e.y:e.y+1,v));
+  MATCHES.forEach(e=>{ const p=(now-e.t)/D, a=p<0.6?1:1-(p-0.6)/0.4, c=mix(v.paper,v.impactColor,a), lr=e.kind==='LR', gl=GLYPHS&&GLYPHS[e.kanji];
+    g.strokeStyle=c; g.lineWidth=lw*1.4; /* 2×2 の大きさなので、大きい塊と同じ太さ */
+    if(gl)strokePaths(partPaths(gl,[e.x*CELL,e.y*CELL,(e.x+2)*CELL,(e.y+2)*CELL],v));
+    else { strokePaths(glyphPaths(e.f,e.x,e.y,v)); strokePaths(glyphPaths(e.g,lr?e.x+1:e.x,lr?e.y:e.y+1,v)); }
     g.lineWidth=Math.max(1.5,DPR*1.6); g.strokeRect(e.x*CELL,e.y*CELL,2*CELL,2*CELL);
     const fs=Math.max(12*DPR,CELL*0.56); g.font='700 '+fs+'px Mono, "Hiragino Mincho ProN", "Noto Serif JP", serif'; g.textBaseline='bottom'; const txt=e.f.part.e+'＋'+e.g.part.e+'→'+e.kanji;
     g.lineWidth=3*DPR; g.strokeStyle=v.paper; g.strokeText(txt,e.x*CELL,e.y*CELL-2*DPR); g.fillStyle=c; g.fillText(txt,e.x*CELL,e.y*CELL-2*DPR); });
@@ -339,6 +342,7 @@ async function renderRec(r){ if(!r)return; const total=r.k1-r.k0; if(total<FPS/2
   const W=+$('recsize').value, fade=$('recedge').value==='fade'?Math.min(Math.round(FPS*0.5),Math.floor(total/3)):0;
   const withAudio=$('sound').checked, codecs=await pickCodecs(W,W,FPS,withAudio); if(!codecs){ $('status').textContent='このブラウザでは動画を書き出せません（WebCodecs 非対応）。Chrome / Edge をお使いください'; return; }
   try{ await document.fonts.load('10px Mono'); }catch(e){}
+  if(GLYPHS_P&&!GLYPHS){ $('status').textContent='loading glyphs…'; await GLYPHS_P; } // 動画では、字になったところを完成した字で描く
   RENDERING=true; document.body.classList.add('rendering'); $('prog').style.display=''; $('bar').style.width='0%'; $('result').innerHTML='';
   const live=snapshot(), sw={g,PX,DPR,PADV}; const off=document.createElement('canvas'); off.width=off.height=W; const og=off.getContext('2d');
   const isMp4=codecs.container==='mp4'; let muxer,target;
@@ -393,4 +397,4 @@ document.addEventListener('mousedown',e=>{ if(e.target.closest&&e.target.closest
 let settingsOpen=true; $('settoggle').onclick=()=>{ settingsOpen=!settingsOpen; $('settings').style.display=settingsOpen?'':'none'; $('settoggle').classList.toggle('on',!settingsOpen); if(S){ resize(); draw(); } };
 window.addEventListener('resize',()=>{ if(S&&!RENDERING){ resize(); draw(); } });
 readouts();
-Promise.all([fetch('parts.json').then(r=>r.json()),fetch('match.json').then(r=>r.json())]).then(([d,m])=>{ PARTS=d; MATCH=m; BYE={}; for(const k of ['L','R','T','B']){ BYE[k]={}; d[k].forEach(q=>{ (BYE[k][q.e]=BYE[k][q.e]||[]).push(q); }); } if(innerWidth<=820)$('settoggle').click(); rebuild(); requestAnimationFrame(loop); });
+Promise.all([fetch('parts.json').then(r=>r.json()),fetch('match.json').then(r=>r.json())]).then(([d,m])=>{ PARTS=d; MATCH=m; GLYPHS_P=fetch('match-glyphs.json').then(r=>r.json()).then(gs=>{ for(const k in gs){ const q=gs[k]; q.O=q.O.map(x=>x*10); q.s=q.s.map(st=>st.map(x=>x*10)); } GLYPHS=gs; }).catch(()=>{}); BYE={}; for(const k of ['L','R','T','B']){ BYE[k]={}; d[k].forEach(q=>{ (BYE[k][q.e]=BYE[k][q.e]||[]).push(q); }); } if(innerWidth<=820)$('settoggle').click(); rebuild(); requestAnimationFrame(loop); });

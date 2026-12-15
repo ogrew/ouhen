@@ -27,7 +27,7 @@ when they collide they lose their front piece and turn back; worn down to nothin
 
 - **❚❚ Pause / ▶ Play**（Space）・**⚄ Reset**・**⏺ Rec**（R）
 - **MODE**：collide（既定。ぶつかると先頭の部品を失って折り返し、削れきると消える。構えは動けない状態が 3 歩続いたら消える）／pass（ぶつからない。塊どうしは同じマスに重ねて描かれ、進む向きへ枠の外まで抜ける）
-- **MATCH**：Match（偏→ と ←旁、冠↓ と ↑脚 が正面から出会い、その組み合わせが実在する字なら、ぶつかる代わりに字になる。両方が先頭の部品を 1 個ずつ差し出す。pass では並んだ瞬間に字になってすれ違う）、Affinity（生まれる塊を、画面にいる相手の正面に、字になる部品で出す確率。部品の Pool は絞らない）。生まれた字は画面の下に並ぶ
+- **MATCH**：Match（偏→ と ←旁、冠↓ と ↑脚 が正面から出会い、その組み合わせが実在する字なら、ぶつかる代わりに字になる。2×2 のマスに完成した字が現れ、両方が先頭の部品を 1 個ずつ差し出す。pass では並んだ瞬間に字になってすれ違う）、Affinity（生まれる塊を、画面にいる相手の正面に、字になる部品で出す確率。部品の Pool は絞らない）。生まれた字は画面の下に並ぶ
 - **GRID**：Grid（12〜56）、Per side（偏・旁・冠・脚の各数）、Diagonal（繞・勹・垂の各数）、Seed
 - **CHAIN**：Length、Speed、Big（大きい塊の確率）
 - **KAMAE**（実験）：Count、Size（4×4 / 2×2 / mix）、Life、Straight
@@ -45,6 +45,7 @@ when they collide they lose their front piece and turn back; worn down to nothin
 | `index.html` / `ouhen.js` | 本体（Canvas 2D） |
 | `parts.json` | 部品データ（`src/build_parts.py` で生成） |
 | `match.json` | Match の表：偏＋旁 3,621 組・冠＋脚 1,245 組 → 実在する字（`src/build_match.py` で生成） |
+| `match-glyphs.json` | Match でできる 4,866 字そのものの画。字になったマスに完成した字を描くため（同じスクリプトで生成、起動のあとで読み込む） |
 | `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | アイコン。`favicon/` の案から `node favicon/gen.js` で書き出す（`favicon/preview.html` で案と動きを見比べられる） |
 | `mono.woff2`, `mono-bold.woff2` | JetBrains Mono (OFL 1.1) |
 | `mp4-muxer.js`, `webm-muxer.js` | [mp4-muxer](https://github.com/Vanilagy/mp4-muxer), [webm-muxer](https://github.com/Vanilagy/webm-muxer) (MIT) |
@@ -62,7 +63,7 @@ when they collide they lose their front piece and turn back; worn down to nothin
 
 自作コードは MIT License。外部ライブラリ・フォント・データには、それぞれの配布条件が適用されます。
 
-[出典・第三者ライセンス](THIRD_PARTY_NOTICES.md)に、対象ファイル、著作権表示、加工内容、元データを記載しています。原文は `licenses/` に同梱しています。`parts.json` と `match.json` は KanjiVG の派生物なので CC BY-SA 3.0 です。
+[出典・第三者ライセンス](THIRD_PARTY_NOTICES.md)に、対象ファイル、著作権表示、加工内容、元データを記載しています。原文は `licenses/` に同梱しています。`parts.json`・`match.json`・`match-glyphs.json` は KanjiVG の派生物なので CC BY-SA 3.0 です。
 
 ⏺ Rec で書き出した動画には、全フレームの下部中央に `credits: ogrew.github.io/ouhen/credits.html` の1行を小さく自動表示します。
 

@@ -13,8 +13,9 @@
 - 加工：KanjiVG の筆画を点列に変換して座標を整数化した部品の木（rigo / naiji の `kvg_all.json` の `tree`）から、名前のついた部品を取り出した。偏・旁・冠・脚は、子がちょうど 2 つで位置属性が `left`・`right` または `top`・`bottom` の組から取り、部品ごとに外枠を求めた。囲み部品（繞・勹・垂・構え）は jigumi と同じ判定（穴と開いている辺から形を判定）で取り出した。画の点列は 16 点から 9 点に間引き、極小の部品を除いて、名前ごとに数例ずつに絞った。元の SVG そのものではない。
 - 加工方法：[`src/build_parts.py`](src/build_parts.py)（囲み部品の判定は [`src/build_jigumi_parts.py`](src/build_jigumi_parts.py)）。
 - 対象（2）：`match.json` の全体。同じ `kvg_all.json` の `tree` から、字の木のいちばん上が子 2 つ（位置属性 left/right または top/bottom）の字を集め、`parts.json` にある部品名どうしの組み合わせ → 字の表にした（偏＋旁 3,621 組・冠＋脚 1,245 組）。加工方法：[`src/build_match.py`](src/build_match.py)。
+- 対象（3）：`match-glyphs.json` の全体。`match.json` に出てくる 4,866 字について、`kvg_all.json` の `tree` の筆画をそのまま集め、座標を 1/10（KanjiVG の 109 単位の整数）にし、16 点から 9 点に間引いた。加工方法：同じ [`src/build_match.py`](src/build_match.py)。
 
-`kvg_all.json` には KANJIDIC2 由来の読み・意味（`info` など）も含まれますが、`build_parts.py`・`build_jigumi_parts.py`・`build_match.py` は `tree` だけを読みます。`parts.json` と `match.json` に KANJIDIC2 や IDS（CJKVI-IDS / CHISE）のデータは含まれません。
+`kvg_all.json` には KANJIDIC2 由来の読み・意味（`info` など）も含まれますが、`build_parts.py`・`build_jigumi_parts.py`・`build_match.py` は `tree` だけを読みます。`parts.json`・`match.json`・`match-glyphs.json` に KANJIDIC2 や IDS（CJKVI-IDS / CHISE）のデータは含まれません。
 
 元の字形と、その加工により生じた派生字形の権利は、CC BY-SA の条件に従います。著作者が本作品を推奨・承認していることを意味しません。
 
@@ -42,7 +43,7 @@
 | 入力 | 照合した版 | 確認結果 |
 |---|---|---|
 | `kvg_all.json`（rigo） | [`d5b7dad29c1b78bcd3871dc321c9a7c29648aaac`](https://github.com/ogrew/rigo/blob/d5b7dad29c1b78bcd3871dc321c9a7c29648aaac/kvg_all.json)（SHA-256 `a33bff605742ca645ded8a395df954746f7a64b08f0752a5b75503026bd5b172`、naiji の同名ファイルと同一） | `python3 src/build_parts.py kvg_all.json parts.json` の出力が、公開中の `parts.json`（SHA-256 `f120c39707c2a8ddad661bee25cbaee66716e3119287d58088e976f0d6c81251`）とバイト単位で一致 |
-| 同上 | 同上 | `python3 src/build_match.py kvg_all.json parts.json match.json` で生成（2026-12-15）。`match.json` の SHA-256 `4d47adfc52c6a1ee5c60640ba1b0aabbb8f9a431a98e49a8bb36a106d1372893` |
+| 同上 | 同上 | `python3 src/build_match.py kvg_all.json parts.json match.json match-glyphs.json` で生成（2026-12-15）。`match.json` は前回の生成とバイト単位で一致。`match-glyphs.json` の SHA-256 `519a9d3bb98a4ac5dc54ea131c9ce626d9588d200cce82dfadd1eae6927615ca` |
 
 照合結果は、当初その版から生成したという履歴の証明とは区別します。`parts.json` は再生成していません（照合は別の場所に出力して比較しました）。
 
