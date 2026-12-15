@@ -25,12 +25,13 @@ function maskOf(t,s){ const out=[]; const W=t.w*s, H=t.h*s; const hole=t.hole?t.
 
 // ---------- 状態 ----------
 let S=null, R=null, playing=true;
+const VANISH=3; // 構えが動けない状態がこの歩数続いたら消える（以前は Settings の Vanish after、既定 8）
 function cfg(){ const nmin=Math.max(1,+$('nmin').value|0), nmax=Math.max(nmin,+$('nmax').value|0); const smin=Math.max(0.1,+$('smin').value), smax=Math.max(smin,+$('smax').value);
   const lmin=Math.max(1,+$('lmin').value|0), lmax=Math.max(lmin,+$('lmax').value|0);
   return {G:+$('grid').value,per:+$('per').value,dper:+$('dper').value,kper:+$('kper').value,seed:+$('seed').value||1,nmin,nmax,smin,smax,lmin,lmax,straight:+$('straight').value,
-    big:+$('big').value,ksmall:{big:0,small:1,mix:0.5}[$('ksize').value],collide:$('collide').checked,vanish:Math.max(1,+$('vanish').value|0)}; }
+    big:+$('big').value,ksmall:{big:0,small:1,mix:0.5}[$('ksize').value],collide:$('collide').checked,vanish:VANISH}; }
 function V(){ return {style:$('style').value,sw:+$('sw').value,pad:+$('pad').value,fit:$('fit').value,ink:$('ink').value,paper:$('paper').value,gridlines:$('gridlines').checked,boxes:$('boxes').checked,
-  hud:$('hud').checked,hudA:$('hudA').checked,hudB:$('hudB').checked,impact:$('impact').checked,trail:$('trail').value,lane:$('lane').checked,ruler:$('ruler').checked,labels:$('labels').checked,impactColor:$('impactColor').value}; }
+  hud:$('hud').checked,hudA:$('hudA').checked,hudB:$('hudB').checked,impact:$('impact').checked,impactLast:$('impactLast').value,trail:$('trail').value,lane:$('lane').checked,ruler:$('ruler').checked,labels:$('labels').checked,impactColor:$('impactColor').value}; }
 
 // 塊：{type, part, n, s(大きさ倍率), v(進む向き), hx,hy(先頭の部品の左上), speed, next, entered, dead, stuck, cells(占有中のマス)}
 // 部品 k の左上 = 先頭 − k × v × s（塊は進む向きの後ろへ連なる。L 字は 1 マス×s ずつずれて噛み合う）
@@ -75,7 +76,7 @@ function step(i){ const c=S.c, G=c.G, ch=S.chains[i]; const col=c.collide;
     if(!moved){ // ぶつかった：先頭の部品を失い、残りで折り返す（最後尾が新しい先頭）
       if(!ch.entered){ ch.dead=true; return false; } // 入口でふさがれていたら、入らずに消えて生まれ直す
       { const nc=cellsAt(ch,ch.hx+ch.v[0],ch.hy+ch.v[1],ch.v,G); const k=nc.find(q=>OWN[q]!==-1&&OWN[q]!==i); recImpact(ch,k!==undefined?S.chains[OWN[k]]:null,k!==undefined?k%G:ch.hx,k!==undefined?Math.floor(k/G):ch.hy); }
-      release(i); ch.n--; if(ch.n<=0){ ch.dead=true; ch.vanish=true; return false; } // 削れきったら消える
+      release(i); ch.n--; if(ch.n<=0){ recLast(ch); ch.dead=true; ch.vanish=true; return false; } // 削れきったら消える（最後の 1 個を失った瞬間を記録）
       ch.hx-=ch.v[0]*ch.s; ch.hy-=ch.v[1]*ch.s; // 先頭を 1 個ぶん後ろへ（＝先頭の部品を失う）
       const tail=pieces(ch)[ch.n-1]; ch.hx=tail[0]; ch.hy=tail[1]; ch.v=[-ch.v[0],-ch.v[1]]; claim(i); } }
   if(anyIn(ch,G)){ if(!ch.entered)STATS.born++; ch.entered=true; } else if(ch.entered)ch.dead=true;
@@ -118,22 +119,26 @@ function encPaths(part,x,y,W,H,hole,v){ const O=part.O, Hq=part.H, C=CELL, pd=v.
   const fy=arms(O[1],Hq[1],Hq[3],O[3], Y0+pd, Y0+hole[1]*C-pd, Y0+hole[3]*C+pd, Y1-pd, hole[1]>0, hole[3]<H);
   return part.s.map(fl=>{ const pts=[]; for(let i=0;i<fl.length;i+=2)pts.push([fx(fl[i]),fy(fl[i+1])]); return pts; }); }
 function mix(a,b,t){ const p=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)); const A=p(a),B=p(b); return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join(''); }
+// 塊 ch の部品 1 個を、左上 (x,y) マスに描くときの画（点列の配列）
+function glyphPaths(ch,x,y,v){ const t=ch.t, W=t.w*ch.s, H=t.h*ch.s, hole=t.hole?t.hole.map(q=>q*ch.s):null;
+  return (hole&&!ch.walk)?encPaths(ch.part,x,y,W,H,hole,v):partPaths(ch.part,[x*CELL,y*CELL,(x+W)*CELL,(y+H)*CELL],v); }
+function strokePaths(paths){ g.beginPath(); paths.forEach(pts=>{ g.moveTo(pts[0][0],pts[0][1]); for(let i=1;i<pts.length;i++)g.lineTo(pts[i][0],pts[i][1]); }); g.stroke(); }
 function draw(){ const v=V(), G=S.c.G; OFF=v.ruler?Math.round(PX*0.05):0; CELL=(PX-2*OFF)/G; const GS=G*CELL;
   g.setTransform(1,0,0,1,0,0); g.fillStyle=v.paper; g.fillRect(0,0,PX,PX); g.setTransform(1,0,0,1,OFF,OFF);
   if(v.gridlines){ g.lineWidth=Math.max(1,DPR*0.6); for(let i=1;i<G;i++){ const p=Math.round(i*CELL)+0.5; g.strokeStyle=i%2?'rgba(0,0,0,0.05)':'rgba(0,0,0,0.11)'; g.beginPath(); g.moveTo(p,0); g.lineTo(p,GS); g.moveTo(0,p); g.lineTo(GS,p); g.stroke(); } }
   g.save(); g.beginPath(); g.rect(0,0,GS,GS); g.clip(); // 格子の外は描かない
   if(v.lane)ovLane(v,G); if(v.trail!=='off')ovTrail(v,G);
   const lw=v.style==='hair'?Math.max(1,DPR*0.8):Math.max(1,v.sw*CELL); g.lineCap=v.style==='flat'?'butt':'round'; g.lineJoin=v.style==='flat'?'miter':'round';
-  S.chains.forEach(ch=>{ const t=ch.t, W=t.w*ch.s, H=t.h*ch.s, hole=t.hole?t.hole.map(q=>q*ch.s):null;
+  S.chains.forEach(ch=>{
     pieces(ch).forEach(([x,y])=>{ if(!boxIn(ch,x,y,G))return;
       if(v.boxes){ g.save(); g.lineWidth=Math.max(1,DPR*0.6); g.setLineDash([3*DPR,3*DPR]); g.strokeStyle='rgba(0,0,0,0.25)'; ch.mask.forEach(([a,b])=>g.strokeRect((x+a)*CELL+0.5,(y+b)*CELL+0.5,CELL-1,CELL-1)); g.restore(); }
       g.lineWidth=lw*(ch.s>1?1.4:1); g.strokeStyle=v.ink;
       /* 構えは部品全体を枠にそのまま写す（門 のように腕が厚い部品を、1 マスの腕に押し込むと潰れるため）。斜めの L 字だけ腕に合わせて写す */
-      const paths=(hole&&!ch.walk)?encPaths(ch.part,x,y,W,H,hole,v):partPaths(ch.part,[x*CELL,y*CELL,(x+W)*CELL,(y+H)*CELL],v);
-      g.beginPath(); paths.forEach(pts=>{ g.moveTo(pts[0][0],pts[0][1]); for(let i=1;i<pts.length;i++)g.lineTo(pts[i][0],pts[i][1]); }); g.stroke(); }); });
+      const paths=glyphPaths(ch,x,y,v);
+      strokePaths(paths); }); });
   // OVERLAYS（上に重ねるもの）：消すときはここの行と関数を消す
   if(v.labels)ovLabels(v,G);
-  if(v.impact)ovImpact(v,G);
+  if(v.impact){ ovLast(v,G,lw); ovImpact(v,G); } // Last（最後の 1 個）も Impact の一部
   if(v.hud)ovHud(v,G);
   g.restore();
   if(v.ruler)ovRuler(v,G);
@@ -146,13 +151,15 @@ function draw(){ const v=V(), G=S.c.G; OFF=v.ruler?Math.round(PX*0.05):0; CELL=(
 // =====================================================================
 const TYPE_JA={L:'偏',R:'旁',T:'冠',B:'脚',nyo:'繞',tsutsumi:'勹',tare:'垂',mon:'門構',uke:'凵',hako:'匚'};
 const cp=s=>'U+'+[...s][0].codePointAt(0).toString(16).toUpperCase().padStart(4,'0');
-const STATS={born:0,lost:0,vanished:0,exited:0,t0:0}; let IMPACTS=[], LOG=[];
-function resetOverlays(){ Object.assign(STATS,{born:S.chains.filter(c=>c.entered).length,lost:0,vanished:0,exited:0,t0:performance.now()/1000}); IMPACTS=[]; LOG=[]; S.chains.forEach(ch=>{ ch.trail=[]; }); }
+const STATS={born:0,lost:0,vanished:0,exited:0,t0:0}; let IMPACTS=[], LASTS=[], LOG=[];
+function resetOverlays(){ Object.assign(STATS,{born:S.chains.filter(c=>c.entered).length,lost:0,vanished:0,exited:0,t0:performance.now()/1000}); IMPACTS=[]; LASTS=[]; LOG=[]; S.chains.forEach(ch=>{ ch.trail=[]; }); }
 // --- 記録用のフック（step / tick から呼ぶ） ---
 function recMove(ch){ (ch.trail=ch.trail||[]).push([ch.hx+ch.t.w*ch.s/2, ch.hy+ch.t.h*ch.s/2]); if(ch.trail.length>14)ch.trail.shift(); }
 function recImpact(ch,other,x,y){ STATS.lost++; const now=performance.now()/1000; IMPACTS.push({x,y,t:now});
   const a=TYPE_JA[ch.type]+'「'+ch.part.e+'」', b=other?TYPE_JA[other.type]+'「'+other.part.e+'」':'—';
   LOG.push(a+' × '+b+' → '+ch.part.e+' −1'+(ch.n<=1?'（消滅）':'')); if(LOG.length>4)LOG.shift(); }
+// 衝突で最後の 1 個を失った瞬間：その部品の位置・形・向きを残す（Impact の Last 演出で使う）
+function recLast(ch){ LASTS.push({ch:{t:ch.t,s:ch.s,walk:ch.walk,part:ch.part,type:ch.type,mask:ch.mask},x:ch.hx,y:ch.hy,v:ch.v.slice(),t:performance.now()/1000,seed:LASTS.length+STATS.lost}); }
 function recEnd(ch){ if(ch.dead&&ch.entered){ if(ch.vanish)STATS.vanished++; else STATS.exited++; } } // 入口でふさがれて入らなかった塊は数えない
 
 // --- Lane：各塊の進路を、端から端まで薄い点線で ---
@@ -171,6 +178,19 @@ function ovLabels(v,G){ g.save(); const fs=Math.max(8*DPR,CELL*0.28); g.font=fs+
 // --- Impact：衝突したマスに一瞬 × ---
 function ovImpact(v,G){ const now=performance.now()/1000; IMPACTS=IMPACTS.filter(e=>now-e.t<0.7); g.save(); g.lineWidth=Math.max(1.5,DPR*1.6);
   const ic=v.impactColor; IMPACTS.forEach(e=>{ const a=1-(now-e.t)/0.7; g.strokeStyle=mix(v.paper,ic,a); /* 色は Impact の色を選べる。消えていくときは紙の色へ */ const r=CELL*0.42, x=(e.x+0.5)*CELL, y=(e.y+0.5)*CELL; g.beginPath(); g.moveTo(x-r,y-r); g.lineTo(x+r,y+r); g.moveTo(x+r,y-r); g.lineTo(x-r,y+r); g.stroke(); }); g.restore(); }
+// --- Last：衝突で塊の最後の 1 個が消えるときの演出（Impact の一部。Impact が OFF なら出ない）。色は Impact の色、消えるときは紙の色へ ---
+// 演出は Impact 横の Last で選ぶ（ghost / epitaph）。1 つに決めたら、もう片方を LAST_FX と index.html の option から消す
+const LAST_FX={
+  // Ghost：最後の部品が Impact の色でその場に残り、段階的に薄れて消える
+  ghost:{dur:1.6, draw(e,p,v,lw){ const a=Math.ceil((p<0.35?1:1-(p-0.35)/0.65)*4)/4; g.strokeStyle=mix(v.paper,v.impactColor,a); g.lineWidth=lw*(e.ch.s>1?1.4:1); strokePaths(glyphPaths(e.ch,e.x,e.y,v)); }},
+  // Epitaph：消えた部品のマスを破線で囲み、部品名・コードポイント・×0 をしばらく残す（Labels と同じ書式）
+  epitaph:{dur:4.0, draw(e,p,v){ const a=p<0.6?1:1-(p-0.6)/0.4, c=mix(v.paper,v.impactColor,a), fs=Math.max(8*DPR,CELL*0.28);
+    g.save(); g.strokeStyle=c; g.lineWidth=Math.max(1,DPR*0.9); g.setLineDash([3*DPR,3*DPR]); e.ch.mask.forEach(([u,w])=>g.strokeRect((e.x+u)*CELL+0.5,(e.y+w)*CELL+0.5,CELL-1,CELL-1)); g.setLineDash([]);
+    g.font='700 '+fs+'px Mono, ui-monospace, monospace'; g.textBaseline='top'; const txt=e.ch.part.e+' '+cp(e.ch.part.e)+' ×0', tx=e.x*CELL+2*DPR, ty=e.y*CELL-fs*1.05;
+    g.lineWidth=3*DPR; g.strokeStyle=v.paper; g.strokeText(txt,tx,ty); g.fillStyle=c; g.fillText(txt,tx,ty); g.restore(); }},
+};
+function ovLast(v,G,lw){ const fx=LAST_FX[v.impactLast], now=performance.now()/1000; LASTS=fx?LASTS.filter(e=>now-e.t<fx.dur):[]; if(!fx)return;
+  g.save(); LASTS.forEach(e=>fx.draw(e,(now-e.t)/fx.dur,v,lw)); g.restore(); }
 // --- HUD：右上に A（統計と経過時間）、左下に B（直近 4 件の衝突ログ）。A・B は HUD が ON のときだけ出る ---
 function ovHud(v,G){ const now=performance.now()/1000, el=Math.max(0,now-STATS.t0), mm=String(Math.floor(el/60)).padStart(2,'0'), ss=String(Math.floor(el%60)).padStart(2,'0');
   const fs=Math.max(9*DPR,Math.min(13*DPR,CELL*0.36)), lh=fs*1.35, pad=6*DPR, S0=G*CELL;
@@ -188,13 +208,13 @@ function ovRuler(v,G){ g.save(); const c=mix(v.ink,v.paper,0.5); g.strokeStyle=c
   g.textBaseline='bottom'; for(let i=0;i<=G;i+=4){ g.textAlign='left'; g.fillText(String(i),i*CELL+2*DPR,-3*DPR-OFF*0.2); g.textAlign='right'; g.fillText(String(i),-3*DPR-OFF*0.2,i*CELL+fs+2*DPR); } g.restore(); }
 
 // ---------- ループ ----------
-let lastHud=0; function loop(){ if(playing&&S){ const now=performance.now()/1000; const ch=tick(now); const v=V(); if(ch||(v.impact&&IMPACTS.length)||(v.hud&&now-lastHud>0.5)){ draw(); lastHud=now; } } requestAnimationFrame(loop); }
+let lastHud=0; function loop(){ if(playing&&S){ const now=performance.now()/1000; const ch=tick(now); const v=V(); if(ch||(v.impact&&(IMPACTS.length||LASTS.length))||(v.hud&&now-lastHud>0.5)){ draw(); lastHud=now; } } requestAnimationFrame(loop); }
 function setPlaying(p){ playing=p; $('playbtn').textContent=playing?'❚❚ Pause':'▶ Play'; if(playing&&S){ const now=performance.now()/1000; S.chains.forEach(ch=>{ ch.next=now+R()/ch.speed; }); } if(S)status(); }
 
 // ---------- UI ----------
-function readouts(){ $('hudopts').style.display=$('hud').checked?'inline-flex':'none'; $('gridv').textContent=$('grid').value; $('perv').textContent=$('per').value; $('dperv').textContent=$('dper').value; $('kperv').textContent=$('kper').value; $('straightv').textContent=(+$('straight').value).toFixed(2); $('bigv').textContent=(+$('big').value).toFixed(2); $('swv').textContent=(+$('sw').value).toFixed(3); $('padv').textContent=(+$('pad').value).toFixed(2); }
-['grid','per','dper','kper','lmin','lmax','straight','seed','nmin','nmax','smin','smax','big','collide','vanish','ksize'].forEach(k=>{ $(k).oninput=readouts; $(k).onchange=()=>{ readouts(); rebuild(); }; });
-['style','sw','pad','fit','ink','paper','gridlines','boxes','hud','hudA','hudB','impact','trail','lane','ruler','labels','impactColor'].forEach(k=>{ $(k).oninput=()=>{ readouts(); if(S)draw(); }; $(k).onchange=$(k).oninput; });
+function readouts(){ $('hudopts').style.display=$('hud').checked?'inline-flex':'none'; $('impactopts').style.display=$('impact').checked?'inline-flex':'none'; $('gridv').textContent=$('grid').value; $('perv').textContent=$('per').value; $('dperv').textContent=$('dper').value; $('kperv').textContent=$('kper').value; $('straightv').textContent=(+$('straight').value).toFixed(2); $('bigv').textContent=(+$('big').value).toFixed(2); $('swv').textContent=(+$('sw').value).toFixed(3); $('padv').textContent=(+$('pad').value).toFixed(2); }
+['grid','per','dper','kper','lmin','lmax','straight','seed','nmin','nmax','smin','smax','big','collide','ksize'].forEach(k=>{ $(k).oninput=readouts; $(k).onchange=()=>{ readouts(); rebuild(); }; });
+['style','sw','pad','fit','ink','paper','gridlines','boxes','hud','hudA','hudB','impact','trail','lane','ruler','labels','impactColor','impactLast'].forEach(k=>{ $(k).oninput=()=>{ readouts(); if(S)draw(); }; $(k).onchange=$(k).oninput; });
 $('playbtn').onclick=()=>setPlaying(!playing);
 $('resetbtn').onclick=()=>{ $('seed').value=1+Math.floor(Math.random()*999999); rebuild(); };
 document.addEventListener('keydown',e=>{ if(e.code==='Space'&&!['INPUT','SELECT'].includes(e.target.tagName)){ e.preventDefault(); setPlaying(!playing); } });

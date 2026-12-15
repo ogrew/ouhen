@@ -51,8 +51,7 @@ footer a{color:var(--mute)}
   </div>
   <div class="row"><span class="cat">Collide</span>
    <label><input id="collide" type="checkbox" checked> Collide</label>
-   <label>Vanish after <input id="vanish" type="number" min="1" max="60" value="8"> 歩</label>
-   <span class="hint">ぶつかるたびに先頭の部品を1個失って折り返す。削れきったら消える（構えは動けない状態が Vanish after 続いたら消える）</span>
+   <span class="hint">ぶつかるたびに先頭の部品を1個失って折り返す。削れきったら消える（構えは動けない状態が 3 歩続いたら消える）</span>
   </div>
   <div class="row"><span class="cat">Kamae</span>
    <label>Count <input id="kper" type="range" min="0" max="6" step="1" value="1"><b id="kperv">1</b></label>
@@ -75,7 +74,7 @@ footer a{color:var(--mute)}
    <label><input id="hud" type="checkbox" checked> HUD</label>
    <span id="hudopts" class="sub" style="display:inline-flex;gap:10px;align-items:center;padding-left:8px;border-left:1px solid var(--line)"><label><input id="hudA" type="checkbox" checked> A</label><label><input id="hudB" type="checkbox" checked> B</label></span>
    <label><input id="impact" type="checkbox" checked> Impact</label>
-   <label><input id="impactColor" type="color" value="#dc281e"></label>
+   <span id="impactopts" class="sub" style="display:inline-flex;gap:10px;align-items:center;padding-left:8px;border-left:1px solid var(--line)"><label><input id="impactColor" type="color" value="#dc281e"></label><label title="衝突で塊の最後の 1 個が消えるときの演出">Last <select id="impactLast"><option value="off">off</option><option value="ghost" selected>ghost</option><option value="epitaph">epitaph</option></select></label></span>
    <label>Trail <select id="trail"><option value="off">off</option><option value="dot" selected>dot</option><option value="line">line</option></select></label>
    <label><input id="lane" type="checkbox"> Lane</label>
    <label><input id="ruler" type="checkbox" checked> Ruler</label>
