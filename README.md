@@ -8,6 +8,8 @@
 kanji components, grouped by the shape of their ideographic description character, march across a grid one cell at a time.
 when they collide they lose their front piece and turn back; worn down to nothing, they vanish and are born again from outside.
 
+**https://ogrew.github.io/ouhen/**
+
 ## 流れるもの
 
 | 種類 | 形 | 動き |

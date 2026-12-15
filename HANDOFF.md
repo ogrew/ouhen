@@ -107,5 +107,6 @@ favicon/                   アイコンの案（designs.js）と書き出し（n
 
 ## 6. 開発メモ
 
+- 公開：https://ogrew.github.io/ouhen/（GitHub Pages、`main` の `/`。push すると数十秒で反映される）
 - ローカル確認：`python3 -m http.server` で配信して開く（`file://` だと fetch が失敗する）
 - 動作確認は Playwright（ヘッドレス Chromium）で行ってきた。塊どうしの重なりが 0 であること、動きが止まらないことを、`cellsAt` で全マスを数えて確認する
