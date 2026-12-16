@@ -131,8 +131,7 @@ function bbox(strokes, ids) {
 
 const isHan = c => /\p{Script=Han}/u.test(c);
 
-// 漢字以外（かな・ローマ字など）は分解せず、1 文字をそのまま 1 パーツにする。
-// フォントの字をオフスクリーンに描き、インクのある範囲（外枠）と、接触に使う点を取る（109 単位）
+// KanjiVG に無い文字の予備：フォントの字をオフスクリーンに描き、インクのある範囲（外枠）と、接触に使う点を取る（109 単位）
 const TEXT_FONT = '300 96px "Hiragino Sans","Noto Sans JP","Helvetica Neue",Arial,sans-serif';
 const TEXT = new Map();
 function textGlyph(c) {
@@ -162,8 +161,15 @@ function makeParts() {
   NAMES.forEach((name, mi) => {
     [...name].forEach((c, ci) => {
       if (/\s/.test(c)) return;
-      const info = isHan(c) ? charInfo(c) : null;
+      const info = charInfo(c);
+      if (info && !isHan(c)) {
+        // かな・ローマ字：分解せず、KanjiVG の筆画で 1 文字をそのまま 1 パーツにする（漢字の部品と同じ線）
+        const ids = info.strokes.map((_, i) => i);
+        parts.push({e: c, strokes: info.strokes, O: bbox(info.strokes, ids), src: {mi, ci, c}});
+        return;
+      }
       if (!info) {
+        // KanjiVG に無い文字だけ、予備としてフォントで描く
         const t = textGlyph(c);
         if (t) parts.push({e: c, text: c, O: t.O, tpts: t.pts, src: {mi, ci, c}});
         return;
