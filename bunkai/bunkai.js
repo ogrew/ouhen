@@ -3,14 +3,14 @@
 'use strict';
 
 const SAMPLE = '往返\n漢字分解';
-const LS_KEY = 'bunkai.names';
+const LS_KEY = 'bunkai.names.v2';   // 名前＋URL の形になったので、以前に保存した名前（URL なし）は読まない
 
 const cv = document.getElementById('stage');
 const g = cv.getContext('2d');
 const $ = id => document.getElementById(id);
 
 let KVG = null;          // {字: 木}
-let NAMES = [];          // ['伊藤 直樹', ...]
+let NAMES = [];          // [{name: '伊藤 直樹', url: 'https://prty.jp/members/naoki_ito'}, ...]
 let depth = Infinity;    // 1 または Infinity
 let bodies = [];         // キャンバス上のパーツ
 let W = 0, H = 0, DPR = 1;
@@ -158,7 +158,7 @@ function textGlyph(c) {
 // パーツの一覧。src に「どの名前の何文字目の、字の中のどこ」を持たせる（名前から弾ける演出のため）
 function makeParts() {
   const parts = [];
-  NAMES.forEach((name, mi) => {
+  NAMES.forEach(({name}, mi) => {
     [...name].forEach((c, ci) => {
       if (/\s/.test(c)) return;
       const info = charInfo(c);
@@ -231,25 +231,67 @@ function fitScale() {
   let a = 0;
   for (const b of bodies) a += b.area;
   if (!a) return;
-  K = Math.min(3, Math.sqrt(INK * W * H / a));
-  // Σ π/4 (c·√area·K)² = CUSHION·W·H
-  CUSH = Math.sqrt(CUSHION * W * H / (Math.PI / 4 * a * K * K));
+  // 中央の社名が占める四角の分だけ、パーツが使える面積は減る（四角の大きさも K で変わるので 2 回まわす）
+  let free = W * H;
+  for (let k = 0; k < 2; k++) {
+    K = Math.min(3, Math.sqrt(INK * free / a));
+    layoutTitle();
+    free = Math.max(W * H * 0.3, W * H - (TR.x1 - TR.x0) * (TR.y1 - TR.y0));
+  }
+  // Σ π/4 (c·√area·K)² = CUSHION·free
+  CUSH = Math.sqrt(CUSHION * free / (Math.PI / 4 * a * K * K));
   for (const b of bodies) b.D = CUSH * Math.sqrt(b.area) * K;
 }
+
+// ---------- 中央の社名 ----------
+// 分解せず、動かさず、回さない。KanjiVG の筆画で描き、線の太さ（px）はパーツと同じ。字の大きさだけパーツより大きい
+const TITLE = '株式会社パーティー';
+const TSCALE = 1.7;    // 社名の字の大きさ ÷ パーツの元の字の大きさ
+const TADV = 100;      // 字送り（109 単位）
+const TPAD = 0.35;     // 社名のまわりの空き（パーツの元の字の大きさに対する比）
+let TG = null;         // 社名の筆画（109 単位、社名の中心が原点）
+let TK = 1;            // 社名の 109 単位 → px
+let TR = {x0: 0, y0: 0, x1: 0, y1: 0};   // パーツが入らない四角（px）
+function titleGlyphs() {
+  if (TG) return TG;
+  TG = [];
+  const n = [...TITLE].length;
+  [...TITLE].forEach((c, i) => {
+    const info = charInfo(c);
+    if (!info) return;
+    const ox = (i - (n - 1) / 2) * TADV - 54.5, oy = -54.5;
+    for (const st of info.strokes) TG.push(st.map((v, j) => v + (j % 2 ? oy : ox)));
+  });
+  return TG;
+}
+function layoutTitle() {
+  const n = [...TITLE].length;
+  TK = Math.min(K * TSCALE, 0.86 * W / (n * TADV), 0.5 * H / 109);
+  const hw = n * TADV * TK / 2, hh = 109 * TK / 2, pad = TPAD * 109 * K;
+  TR = {x0: W/2 - hw - pad, y0: H/2 - hh - pad, x1: W/2 + hw + pad, y1: H/2 + hh + pad};
+}
+const inTR = (x, y, m = 0) => x > TR.x0 - m && x < TR.x1 + m && y > TR.y0 - m && y < TR.y1 + m;
 
 function layoutScatter(parts) {
   bodies = parts.map(makeBody);
   fitScale();
   // 画面をパーツの数だけのマスに区切り、1 マスに 1 個ずつ、少しずらして置く。
   // はじめから一様に散っているので、開いた直後に場所を奪い合って震えることがない
-  const n = bodies.length, rows = Math.max(1, Math.round(Math.sqrt(n * H / W))), cols = Math.ceil(n / rows);
+  // 中央の社名の四角にかかるマスは使わないので、その分だけマスを多めに切る
+  const n = bodies.length, free = W * H - (TR.x1 - TR.x0) * (TR.y1 - TR.y0);
+  const m = Math.ceil(n * W * H / Math.max(free, W * H * 0.3));
+  const rows = Math.max(1, Math.round(Math.sqrt(m * H / W))), cols = Math.ceil(m / rows);
   const cw = W / cols, ch = H / rows, cells = [];
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push([c, r]);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = (c + 0.5 + (r % 2 ? 0.25 : -0.25)) * cw, y = (r + 0.5) * ch;
+    if (!inTR(x, y)) cells.push([x, y]);
+  }
   for (let i = cells.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [cells[i], cells[j]] = [cells[j], cells[i]]; }
   bodies.forEach((b, i) => {
-    const [c, r] = cells[i];
-    b.x = (c + 0.5 + (Math.random() - 0.5) * 0.5 + (r % 2 ? 0.25 : -0.25)) * cw;
-    b.y = (r + 0.5 + (Math.random() - 0.5) * 0.5) * ch;
+    if (i < cells.length) {
+      b.x = cells[i][0] + (Math.random() - 0.5) * 0.5 * cw;
+      b.y = cells[i][1] + (Math.random() - 0.5) * 0.5 * ch;
+    } else { b.x = Math.random() * W; b.y = Math.random() < 0.5 ? Math.random() * TR.y0 : TR.y1 + Math.random() * (H - TR.y1); }
     b.a = Math.random() * Math.PI * 2;
   });
 }
@@ -366,6 +408,30 @@ function step() {
     }
   }
 
+  // 4. 中央の社名：柔らかい円が四角に入り込んだ分と、線が四角に入った分を押し出す
+  for (const b of bodies) {
+    if (b === gb) continue;
+    const h = b.D / 2;
+    if (inTR(b.x, b.y, h)) {
+      const qx = Math.max(TR.x0, Math.min(TR.x1, b.x)), qy = Math.max(TR.y0, Math.min(TR.y1, b.y));
+      let dx = b.x - qx, dy = b.y - qy, d = Math.hypot(dx, dy), depth;
+      if (d > 0) { dx /= d; dy /= d; depth = h - d; }
+      else {   // 中心が四角の中：いちばん近い辺から出す
+        const l = b.x - TR.x0, r = TR.x1 - b.x, t = b.y - TR.y0, bt = TR.y1 - b.y, mn = Math.min(l, r, t, bt);
+        [dx, dy] = mn === l ? [-1, 0] : mn === r ? [1, 0] : mn === t ? [0, -1] : [0, 1];
+        depth = h + mn;
+      }
+      b.vx += dx * depth * KS; b.vy += dy * depth * KS;
+    }
+    for (let i = 0; i < b.w.length; i += 2) {
+      const x = b.w[i], y = b.w[i+1];
+      if (!inTR(x, y)) continue;
+      const l = x - TR.x0, r = TR.x1 - x, t = y - TR.y0, bt = TR.y1 - y, mn = Math.min(l, r, t, bt);
+      if (mn === l) push(b, -l * WALL, 0, x, y, 1); else if (mn === r) push(b, r * WALL, 0, x, y, 1);
+      else if (mn === t) push(b, 0, -t * WALL, x, y, 1); else push(b, 0, bt * WALL, x, y, 1);
+    }
+  }
+
   for (const b of bodies) {
     if (b === gb) { b.vx = b.vy = b.va = 0; continue; }
     b.vx *= DAMP; b.vy *= DAMP; b.va *= ADAMP;
@@ -382,6 +448,15 @@ function draw() {
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
   g.strokeStyle = g.fillStyle = '#111';
   g.lineCap = g.lineJoin = 'round';
+  // 中央の社名（線の太さはパーツと同じ px）
+  g.translate(W / 2, H / 2); g.scale(TK, TK);
+  g.lineWidth = SW * K / TK;
+  g.beginPath();
+  for (const s of titleGlyphs()) {
+    g.moveTo(s[0], s[1]);
+    for (let j = 2; j < s.length; j += 2) g.lineTo(s[j], s[j+1]);
+  }
+  g.stroke();
   for (const b of bodies) {
     const p = b.p;
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -428,7 +503,7 @@ cv.addEventListener('pointerdown', e => {
     const b = bodies[i];
     if (hit(b, x, y)) {
       bodies.splice(i, 1); bodies.push(b);           // 掴んだものを一番上に
-      grab = {b, dx: b.x - x, dy: b.y - y, id: e.pointerId};
+      grab = {b, dx: b.x - x, dy: b.y - y, id: e.pointerId, sx: x, sy: y, moved: false};
       cv.setPointerCapture(e.pointerId);
       break;
     }
@@ -437,18 +512,32 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => {
   if (!grab || e.pointerId !== grab.id) return;
   const [x, y] = pos(e);
+  if (Math.hypot(x - grab.sx, y - grab.sy) > 5) grab.moved = true;
+  if (!grab.moved) return;
   grab.b.x = Math.min(W, Math.max(0, x + grab.dx));
   grab.b.y = Math.min(H, Math.max(0, y + grab.dy));
 });
-const drop = e => { if (grab && e.pointerId === grab.id) grab = null; };
-cv.addEventListener('pointerup', drop);
-cv.addEventListener('pointercancel', drop);
+// 動かさずに離したら「クリック」：そのパーツの元の字を名前に持つ人のページを開く
+function openLink(url) {
+  const a = document.createElement('a');
+  a.href = url; a.target = '_blank'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+cv.addEventListener('pointerup', e => {
+  if (!grab || e.pointerId !== grab.id) return;
+  const g0 = grab; grab = null;
+  if (!g0.moved) {
+    const who = NAMES[g0.b.p.src.mi];
+    if (who && who.url) openLink(who.url);
+  }
+});
+cv.addEventListener('pointercancel', e => { if (grab && e.pointerId === grab.id) grab = null; });
 
 // ---------- UI ----------
 function rebuild() {
   grab = null;
   layoutScatter(makeParts());
-  const nk = NAMES.reduce((s, n) => s + [...n].filter(c => !/\s/.test(c)).length, 0);
+  const nk = NAMES.reduce((s, n) => s + [...n.name].filter(c => !/\s/.test(c)).length, 0);
   $('status').textContent = `${NAMES.length} names · ${nk} chars → ${bodies.length} parts`;
 }
 function setDepth(d) {
@@ -465,7 +554,11 @@ $('apply').onclick = () => {
   try { localStorage.setItem(LS_KEY, t); } catch (e) {}
   NAMES = splitNames(t); rebuild();
 };
-const splitNames = t => t.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+// 1 行に 1 人：「名前 URL」。URL（http で始まる最後の語）は省略できる
+const splitNames = t => t.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(line => {
+  const m = line.match(/^(.*?)\s+(https?:\/\/\S+)$/);
+  return m ? {name: m[1].trim(), url: m[2]} : {name: line, url: ''};
+});
 window.addEventListener('resize', resize);
 
 (async function init() {

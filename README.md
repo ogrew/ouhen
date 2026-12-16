@@ -60,7 +60,9 @@ when they collide they lose their front piece and turn back; worn down to nothin
 
 - Depth：1 段（仁 → 亻＋二）／最後まで（それ以上分けられない部品まで）
 - 部品は元の字の中での形・大きさのまま描く。分けられない漢字は 1 部品。かな・ローマ字などは分解せず、KanjiVG の筆画で 1 文字ずつそのまま 1 パーツにする（漢字の部品と同じ線。Yoko Kosins のように日本語表記のない人はローマ字のまま）
-- 名前の初期値は `bunkai/names.txt`（PARTY 公式サイトのメンバー一覧の日本語名、72 人）。Names で編集でき、編集した名前はブラウザに保存される
+- 名前の初期値は `bunkai/names.txt`（PARTY 公式サイトのメンバー一覧の日本語名と個人ページの URL、72 人。1 行に「名前 URL」）。Names で編集でき、編集した名前はブラウザに保存される
+- 中央に社名「株式会社パーティー」を固定で置く（分解しない・動かない・回らない）。KanjiVG の筆画で、線の太さ（px）はパーツと同じ。部品はそのまわりの四角に入らない
+- 部品を動かさずにクリックすると、その部品の元の字を名前に持つ人の個人ページ（prty.jp/members/…）を新しいタブで開く。ドラッグしたときは開かない
 - `bunkai/kanji.json`：KanjiVG 全字の部品の木と筆画（`python src/build_bunkai.py <KanjiVG の kanji/> bunkai/kanji.json` で生成）
 
 ## データと謝辞

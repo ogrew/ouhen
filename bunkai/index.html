@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>bunkai</title>
-<meta name="claude:search" content="名前の漢字を部品（偏・旁・冠・脚など）に分解し、白いキャンバスいっぱいに散らばらせるインタラクティブな作品。部品は回転した向きで転がり、風船のようにゆるく押し合って重ならない。ドラッグで部品を掴んで動かせ、分解の深さを 1 段と最後までで切り替えられる。かなやローマ字は 1 文字ずつそのまま転がる。">
+<meta name="claude:search" content="名前の漢字を部品（偏・旁・冠・脚など）に分解し、白いキャンバスいっぱいに散らばらせるインタラクティブな作品。中央には社名が読める形で固定され、部品はそれを避けて広がる。部品をクリックすると、その字を名前に持つ人のページへ移る。部品は回転した向きで転がり、風船のようにゆるく押し合って重ならない。ドラッグで部品を掴んで動かせ、分解の深さを 1 段と最後までで切り替えられる。かなやローマ字は 1 文字ずつそのまま転がる。">
 <style>
 @font-face{font-family:'Mono';src:url('../mono.woff2') format('woff2');font-weight:400;font-display:swap}
 @font-face{font-family:'Mono';src:url('../mono-bold.woff2') format('woff2');font-weight:700;font-display:swap}
@@ -35,7 +35,7 @@ footer a{color:var(--mute)}
   <button id="namesbtn" class="right">Names</button>
  </div>
  <div id="names">
-  <textarea id="namestext" spellcheck="false" placeholder="1 行に 1 人。漢字は部品に分解し、かな・ローマ字などは 1 文字ずつそのまま使う"></textarea>
+  <textarea id="namestext" spellcheck="false" placeholder="1 行に 1 人：名前 URL（URL は省略可）。漢字は部品に分解し、かな・ローマ字などは 1 文字ずつそのまま使う"></textarea>
   <button id="apply">Apply</button>
  </div>
 </header>
