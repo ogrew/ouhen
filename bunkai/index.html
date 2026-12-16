@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>bunkai</title>
+<style>
+@font-face{font-family:'Mono';src:url('../mono.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Mono';src:url('../mono-bold.woff2') format('woff2');font-weight:700;font-display:swap}
+:root{--fg:#111;--mute:#777;--line:#ddd;--paper:#fff}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;font:13px/1.5 -apple-system,"Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--paper);color:var(--fg)}
+header{border-bottom:1px solid var(--line);flex:none}
+.bar{padding:8px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.ttl{font-family:'Mono',ui-monospace,monospace;font-weight:700;letter-spacing:.08em}
+.seg{display:flex}
+.seg button{border-radius:0} .seg button+button{border-left:none}
+button{font:inherit;border:1px solid var(--line);background:var(--paper);color:var(--fg);padding:4px 8px;border-radius:2px;cursor:pointer}
+button:hover{border-color:var(--fg)} button.on{background:var(--fg);color:var(--paper);border-color:var(--fg)}
+.hint{color:var(--mute);font-size:12px;font-family:'Mono',ui-monospace,monospace}
+.right{margin-left:auto}
+#names{display:none;padding:0 14px 10px;gap:8px;align-items:flex-start}
+#names.open{display:flex}
+#names textarea{flex:1;height:9em;font:13px/1.5 inherit;border:1px solid var(--line);padding:6px 8px;resize:vertical}
+#stage{flex:1;min-height:0;display:block;width:100%;touch-action:none}
+footer{flex:none;padding:4px 14px;font-size:11px;color:var(--mute);text-align:right}
+footer a{color:var(--mute)}
+</style></head><body>
+<header>
+ <div class="bar">
+  <span class="ttl">bunkai</span>
+  <span class="hint">Depth</span>
+  <span class="seg"><button id="d1">1 段</button><button id="dall" class="on">最後まで</button></span>
+  <button id="scatter">⚄ Scatter</button>
+  <span id="status" class="hint">loading…</span>
+  <button id="namesbtn" class="right">Names</button>
+ </div>
+ <div id="names">
+  <textarea id="namestext" spellcheck="false" placeholder="1 行に 1 人。漢字だけを分解し、かな・ローマ字は使わない"></textarea>
+  <button id="apply">Apply</button>
+ </div>
+</header>
+<canvas id="stage"></canvas>
+<footer>字形・部品：<a href="https://kanjivg.tagaini.net/">KanjiVG</a> © Ulrich Apel, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>（部品に分けて描画）</footer>
+<script src="bunkai.js"></script>
+</body></html>

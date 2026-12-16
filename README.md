@@ -54,6 +54,15 @@ when they collide they lose their front piece and turn back; worn down to nothin
 
 ビルド工程はない。静的ファイルをそのまま置けば動く。
 
+## bunkai（試作）
+
+`bunkai/`：名前の漢字を、KanjiVG の部品の木（IDC の構成）どおりに部品へほどき、キャンバスに転がす試作。部品どうしは重ならないようにゆるく押し合い、ドラッグで掴んで動かせる。
+
+- Depth：1 段（仁 → 亻＋二）／最後まで（それ以上分けられない部品まで）
+- 部品は元の字の中での形・大きさのまま描く。分けられない漢字は 1 部品。かな・ローマ字は使わない
+- 名前は Names で編集（ブラウザに保存）。`bunkai/names.txt` を置くとそれを初期値にする（git には入れない）
+- `bunkai/kanji.json`：KanjiVG 全字の部品の木と筆画（`python src/build_bunkai.py <KanjiVG の kanji/> bunkai/kanji.json` で生成）
+
 ## データと謝辞
 
 - 字形・部品の木：[KanjiVG](https://kanjivg.tagaini.net/) © Ulrich Apel — [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
