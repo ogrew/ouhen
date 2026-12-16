@@ -148,59 +148,188 @@ function makeParts() {
 }
 
 // ---------- 配置と物理 ----------
-const SW = 3;      // 線幅（109 単位、KanjiVG と同じ）
-const GAP = 3;     // パーツ間のすき間（px）
+// 各パーツは回転する剛体。2 種類の力で動く：
+//  1. 柔らかい円（cushion）：本体より一回り大きい円どうしが押し合う。円の面積の合計を画面より少し大きくとるので、
+//     押し合ううちに詰まりきり、画面全体へほぼ一様に広がる（何もないところが残らない）
+//  2. 線の接触：筆画の上に取った点どうしがすき間 GAP より近づくと押し返す。接点で押すので回転も生じる
+const SW = 3;          // 線幅（109 単位、KanjiVG と同じ）
+const GAP = 2;         // 線どうしのすき間（px）
+const INK = 0.42;      // パーツの外枠の面積の合計 ÷ 画面の面積（大きいほど字が大きい）
+const CUSHION = 1.15;  // 柔らかい円の面積の合計 ÷ 画面の面積（1 を超えると詰まりきる）
+const SPACING = 3;     // 接触の点の間隔（109 単位）
 
-function sizeOf(p) { return [(p.O[2] - p.O[0] + SW) * K, (p.O[3] - p.O[1] + SW) * K]; }
+// 筆画を一定の間隔の点にする（109 単位、部品の外枠の中心が原点）
+function samplePoints(p) {
+  const cx = (p.O[0] + p.O[2]) / 2, cy = (p.O[1] + p.O[3]) / 2, out = [];
+  if (p.text) {
+    for (let y = -45; y <= 45; y += 9) for (let x = -45; x <= 45; x += 9) out.push(x, y);
+    return out;
+  }
+  for (const s of p.strokes) {
+    out.push(s[0] - cx, s[1] - cy);
+    let carry = 0;
+    for (let j = 2; j < s.length; j += 2) {
+      const ax = s[j-2], ay = s[j-1], bx = s[j], by = s[j+1];
+      const L = Math.hypot(bx - ax, by - ay);
+      let t = SPACING - carry;
+      while (t <= L) { out.push(ax + (bx - ax) * t / L - cx, ay + (by - ay) * t / L - cy); t += SPACING; }
+      carry = L - (t - SPACING);
+    }
+    out.push(s[s.length-2] - cx, s[s.length-1] - cy);
+  }
+  return out;
+}
 
-// 全パーツの外枠の面積が画面の FILL になるよう K を決める
-const FILL = 0.3;
-function fitScale(parts) {
+function makeBody(p) {
+  const pts = samplePoints(p);
+  const bw = p.O[2] - p.O[0] + SW, bh = p.O[3] - p.O[1] + SW;
+  let r2 = 0, rmax = 0;
+  for (let i = 0; i < pts.length; i += 2) { const q = pts[i]*pts[i] + pts[i+1]*pts[i+1]; r2 += q; if (q > rmax) rmax = q; }
+  return {p, pts, area: bw * bh, bw, bh,
+          rg2: r2 / (pts.length / 2) + 1, rmax: Math.sqrt(rmax) + SW,  // 慣性用の平均二乗半径・外接円（109 単位）
+          x: 0, y: 0, a: 0, vx: 0, vy: 0, va: 0, w: [], D: 0};
+}
+
+// K（109 単位 → px）と、柔らかい円の直径 D を、画面とパーツの量から決める
+let CUSH = 1;
+function fitScale() {
   let a = 0;
-  for (const p of parts) a += (p.O[2] - p.O[0] + SW) * (p.O[3] - p.O[1] + SW);
-  K = a ? Math.min(3, Math.sqrt(FILL * W * H / a)) : 1;
+  for (const b of bodies) a += b.area;
+  if (!a) return;
+  K = Math.min(3, Math.sqrt(INK * W * H / a));
+  // Σ π/4 (c·√area·K)² = CUSHION·W·H
+  CUSH = Math.sqrt(CUSHION * W * H / (Math.PI / 4 * a * K * K));
+  for (const b of bodies) b.D = CUSH * Math.sqrt(b.area) * K;
 }
 
 function layoutScatter(parts) {
-  fitScale(parts);
-  bodies = parts.map(p => {
-    const [w, h] = sizeOf(p);
-    return {p, w, h, x: w/2 + Math.random() * Math.max(1, W - w), y: h/2 + Math.random() * Math.max(1, H - h), vx: 0, vy: 0};
-  });
+  bodies = parts.map(makeBody);
+  fitScale();
+  for (const b of bodies) {
+    b.x = Math.random() * W; b.y = Math.random() * H;
+    b.a = Math.random() * Math.PI * 2;
+  }
 }
 
-function resizeBodies() { for (const b of bodies) [b.w, b.h] = sizeOf(b.p); }
+const KS = 0.02;     // 柔らかい円の押し合いの強さ
+const KC = 0.25;     // 線の接触の強さ
+const DAMP = 0.85, ADAMP = 0.85, VMAX = 8, WALL = 0.1;
 
-const PUSH = 0.04, DAMP = 0.86, VMAX = 6, WALL = 0.2;
-function step() {
-  const n = bodies.length, gb = grab && grab.b;
-  for (let i = 0; i < n; i++) {
-    const a = bodies[i];
-    for (let j = i + 1; j < n; j++) {
-      const b = bodies[j];
-      const dx = b.x - a.x, dy = b.y - a.y;
-      const ox = (a.w + b.w) / 2 + GAP - Math.abs(dx);
-      if (ox <= 0) continue;
-      const oy = (a.h + b.h) / 2 + GAP - Math.abs(dy);
-      if (oy <= 0) continue;
-      // めり込みの浅い向きへ、めり込みに比例して押し合う（風船どうしのように、ゆるく）
-      let fx = 0, fy = 0;
-      if (ox < oy) fx = (dx === 0 ? Math.random() - .5 : Math.sign(dx)) * ox * PUSH;
-      else fy = (dy === 0 ? Math.random() - .5 : Math.sign(dy)) * oy * PUSH;
-      const wa = a === gb ? 0 : b === gb ? 2 : 1, wb = b === gb ? 0 : a === gb ? 2 : 1;
-      a.vx -= fx * wa; a.vy -= fy * wa; b.vx += fx * wb; b.vy += fy * wb;
+// 点の世界座標（毎コマ更新）
+function updatePoints() {
+  for (const b of bodies) {
+    const c = Math.cos(b.a) * K, s = Math.sin(b.a) * K, P = b.pts;
+    if (b.w.length !== P.length) b.w = new Float32Array(P.length);
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let i = 0; i < P.length; i += 2) {
+      const x = b.w[i] = b.x + P[i] * c - P[i+1] * s;
+      const y = b.w[i+1] = b.y + P[i] * s + P[i+1] * c;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    // 線が画面からはみ出さないよう、位置をそのまま押し戻す
+    const e = SW * K / 2 + 1;
+    const sx = x0 < e ? e - x0 : x1 > W - e ? Math.max(e - x0, W - e - x1) : 0;
+    const sy = y0 < e ? e - y0 : y1 > H - e ? Math.max(e - y0, H - e - y1) : 0;
+    if (sx || sy) {
+      b.x += sx; b.y += sy;
+      for (let i = 0; i < P.length; i += 2) { b.w[i] += sx; b.w[i+1] += sy; }
     }
   }
+}
+
+// 力 (fx, fy) を世界座標の点 (px, py) で b に加える
+function push(b, fx, fy, px, py, wt) {
+  if (!wt) return;
+  const m = b.area / 2500;                 // 大きい部品ほど重い
+  b.vx += fx * wt / m; b.vy += fy * wt / m;
+  const rx = px - b.x, ry = py - b.y;
+  b.va += (rx * fy - ry * fx) * wt / (m * b.rg2 * K * K);
+}
+
+const gridB = new Map(), gridP = new Map();
+function step() {
+  const gb = grab && grab.b;
+  const wt = (a, b) => a === gb ? 0 : b === gb ? 2 : 1;   // 掴んでいるものは動かず、相手を強く押す
+  updatePoints();
+
+  // 1. 柔らかい円
+  let cell = 1;
+  for (const b of bodies) if (b.D > cell) cell = b.D;
+  gridB.clear();
+  bodies.forEach((b, i) => {
+    const k = ((b.x / cell) | 0) * 65536 + ((b.y / cell) | 0);
+    (gridB.get(k) || gridB.set(k, []).get(k)).push(i);
+  });
+  for (let i = 0; i < bodies.length; i++) {
+    const a = bodies[i], gx = (a.x / cell) | 0, gy = (a.y / cell) | 0;
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
+      const lst = gridB.get((gx + ox) * 65536 + gy + oy);
+      if (!lst) continue;
+      for (const j of lst) {
+        if (j <= i) continue;
+        const b = bodies[j], dx = b.x - a.x, dy = b.y - a.y, R = (a.D + b.D) / 2;
+        const d2 = dx*dx + dy*dy;
+        if (d2 >= R*R) continue;
+        const d = Math.sqrt(d2) || 0.01, ux = d2 ? dx / d : Math.random() - .5, uy = d2 ? dy / d : Math.random() - .5;
+        const f = KS * (R - d);
+        push(a, -ux * f, -uy * f, a.x, a.y, wt(a, b));
+        push(b, ux * f, uy * f, b.x, b.y, wt(b, a));
+      }
+    }
+  }
+
+  // 2. 線の接触（点どうし）
+  const rp = GAP + SW * K, cs = rp;       // 点の間の最小距離＝線幅＋すき間
+  gridP.clear();
+  bodies.forEach((b, bi) => {
+    for (let i = 0; i < b.w.length; i += 2) {
+      const k = ((b.w[i] / cs) | 0) * 65536 + ((b.w[i+1] / cs) | 0);
+      (gridP.get(k) || gridP.set(k, []).get(k)).push(bi, i);
+    }
+  });
+  for (const [k, lst] of gridP) {
+    const gx = Math.floor(k / 65536), gy = k - gx * 65536;
+    for (let ox = 0; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
+      if (ox === 0 && oy < 0) continue;
+      const other = (ox === 0 && oy === 0) ? lst : gridP.get((gx + ox) * 65536 + gy + oy);
+      if (!other) continue;
+      for (let m = 0; m < lst.length; m += 2) {
+        const A = bodies[lst[m]], ia = lst[m+1];
+        for (let n = (other === lst ? m + 2 : 0); n < other.length; n += 2) {
+          if (other[n] === lst[m]) continue;
+          const B = bodies[other[n]], ib = other[n+1];
+          const dx = B.w[ib] - A.w[ia], dy = B.w[ib+1] - A.w[ia+1], d2 = dx*dx + dy*dy;
+          if (d2 >= rp*rp) continue;
+          const d = Math.sqrt(d2) || 0.01, f = KC * (rp - d) / d;
+          const px = (A.w[ia] + B.w[ib]) / 2, py = (A.w[ia+1] + B.w[ib+1]) / 2;
+          push(A, -dx * f, -dy * f, px, py, wt(A, B));
+          push(B, dx * f, dy * f, px, py, wt(B, A));
+        }
+      }
+    }
+  }
+
+  // 3. 壁：柔らかい円が壁にめり込んだ分と、線が画面からはみ出た分を押し戻す
   for (const b of bodies) {
-    if (b === gb) { b.vx = b.vy = 0; continue; }
-    // 壁：はみ出した分だけ押し戻す
-    const l = b.w/2 - b.x, r = b.x + b.w/2 - W, t = b.h/2 - b.y, bt = b.y + b.h/2 - H;
-    if (l > 0) b.vx += l * WALL; if (r > 0) b.vx -= r * WALL;
-    if (t > 0) b.vy += t * WALL; if (bt > 0) b.vy -= bt * WALL;
-    b.vx *= DAMP; b.vy *= DAMP;
+    if (b === gb) continue;
+    const h = b.D / 2;
+    if (b.x < h) b.vx += (h - b.x) * KS * 0.5; if (b.x > W - h) b.vx -= (b.x - W + h) * KS * 0.5;
+    if (b.y < h) b.vy += (h - b.y) * KS * 0.5; if (b.y > H - h) b.vy -= (b.y - H + h) * KS * 0.5;
+    const e = SW * K / 2 + 1;
+    for (let i = 0; i < b.w.length; i += 2) {
+      const x = b.w[i], y = b.w[i+1];
+      if (x < e) push(b, (e - x) * WALL, 0, x, y, 1); else if (x > W - e) push(b, (W - e - x) * WALL, 0, x, y, 1);
+      if (y < e) push(b, 0, (e - y) * WALL, x, y, 1); else if (y > H - e) push(b, 0, (H - e - y) * WALL, x, y, 1);
+    }
+  }
+
+  for (const b of bodies) {
+    if (b === gb) { b.vx = b.vy = b.va = 0; continue; }
+    b.vx *= DAMP; b.vy *= DAMP; b.va *= ADAMP;
     const v = Math.hypot(b.vx, b.vy);
     if (v > VMAX) { b.vx *= VMAX / v; b.vy *= VMAX / v; }
-    b.x += b.vx; b.y += b.vy;
+    if (b.va > 0.1) b.va = 0.1; else if (b.va < -0.1) b.va = -0.1;
+    b.x += b.vx; b.y += b.vy; b.a += b.va;
   }
 }
 
@@ -212,21 +341,24 @@ function draw() {
   g.lineCap = g.lineJoin = 'round';
   for (const b of bodies) {
     const p = b.p;
-    const ox = b.x - b.w/2 + (SW/2 - p.O[0]) * K, oy = b.y - b.h/2 + (SW/2 - p.O[1]) * K;
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    g.translate(b.x, b.y); g.rotate(b.a); g.scale(K, K);
     if (p.text) {
-      g.font = `${100 * K}px "Hiragino Sans","Noto Sans JP",sans-serif`;
+      g.font = '100px "Hiragino Sans","Noto Sans JP",sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(p.text, b.x, b.y);
+      g.fillText(p.text, 0, 0);
       continue;
     }
-    g.lineWidth = SW * K;
+    const cx = (p.O[0] + p.O[2]) / 2, cy = (p.O[1] + p.O[3]) / 2;
+    g.lineWidth = SW;
     g.beginPath();
     for (const s of p.strokes) {
-      g.moveTo(ox + s[0] * K, oy + s[1] * K);
-      for (let j = 2; j < s.length; j += 2) g.lineTo(ox + s[j] * K, oy + s[j+1] * K);
+      g.moveTo(s[0] - cx, s[1] - cy);
+      for (let j = 2; j < s.length; j += 2) g.lineTo(s[j] - cx, s[j+1] - cy);
     }
     g.stroke();
   }
+  g.setTransform(1, 0, 0, 1, 0, 0);
 }
 
 function loop() { step(); draw(); requestAnimationFrame(loop); }
@@ -237,16 +369,22 @@ function resize() {
   if (W && H) for (const b of bodies) { b.x *= nw / W; b.y *= nh / H; }
   W = nw; H = nh; DPR = window.devicePixelRatio || 1;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
-  if (bodies.length) { fitScale(bodies.map(b => b.p)); resizeBodies(); }
+  fitScale();
 }
 
 // ---------- 掴む・離す ----------
 function pos(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+// 点が部品の外枠（回転したもの）の中にあるか
+function hit(b, x, y) {
+  const dx = x - b.x, dy = y - b.y, c = Math.cos(-b.a), s = Math.sin(-b.a);
+  const lx = (dx * c - dy * s) / K, ly = (dx * s + dy * c) / K, m = 4 / K;
+  return Math.abs(lx) <= b.bw / 2 + m && Math.abs(ly) <= b.bh / 2 + m;
+}
 cv.addEventListener('pointerdown', e => {
   const [x, y] = pos(e);
   for (let i = bodies.length - 1; i >= 0; i--) {   // 上に描かれているものから
     const b = bodies[i];
-    if (Math.abs(x - b.x) <= b.w/2 && Math.abs(y - b.y) <= b.h/2) {
+    if (hit(b, x, y)) {
       bodies.splice(i, 1); bodies.push(b);           // 掴んだものを一番上に
       grab = {b, dx: b.x - x, dy: b.y - y, id: e.pointerId};
       cv.setPointerCapture(e.pointerId);
