@@ -60,14 +60,16 @@ function charStrokes(c) {
   return CHAR.get(c);
 }
 
-// parts.txt：1 行に 1 字「字  名前:画  名前:画 ...」。画は 1 から、1-3 のような範囲も書ける。# から後は注釈
+// parts.txt：1 行に 1 字「ID  字  名前:画  名前:画 ...  [ok]」。画は 1 から、1-3 のような範囲も書ける。# から後は注釈
 function parseTable(t) {
   const m = new Map();
   for (const raw of t.split(/\r?\n/)) {
     const line = raw.replace(/#.*/, '').trim();
     if (!line) continue;
-    const [c, ...ps] = line.split(/\s+/);
-    m.set(c, ps.map(p => p.slice(p.lastIndexOf(':') + 1).split(',').flatMap(r => {
+    const tok = line.split(/\s+/);
+    if (/^\d+$/.test(tok[0])) tok.shift();          // ID
+    const [c, ...ps] = tok;
+    m.set(c, ps.filter(p => p.includes(':')).map(p => p.slice(p.lastIndexOf(':') + 1).split(',').flatMap(r => {
       const [a, b] = r.split('-').map(Number);
       return Array.from({length: (b || a) - a + 1}, (_, i) => a + i - 1);
     })));

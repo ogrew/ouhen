@@ -1,41 +1,75 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>bunkai パーツ表レビュー</title>
-<meta name="claude:search" content="名前の漢字を、どの画のまとまりでパーツに分けるかを 1 字ずつ見比べるレビュー用の一覧。字ごとにパーツを色分けして描き、画の番号と、パーツをばらして並べた図、表の行を添える。">
+<meta name="claude:search" content="名前の漢字を、どの画のまとまりでパーツに分けるかを 1 字ずつ確かめるレビュー用の一覧。字ごとに ID を振り、パーツを色分けして画の番号を添える。OK を押した字はレビュー済みとして下へ移り、直したいことをメモに書いて、まとめてコピーできる。">
 <style>
-:root{color-scheme:light;--ink:#111;--mute:#777;--line:#e2e2e2}
+:root{color-scheme:light;--ink:#111;--mute:#6b6b6b;--line:#e2e2e2;--ok:#1a9a5a;--bar:#fafafa}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:#fff;color:var(--ink);font:14px/1.5 -apple-system,"Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP",sans-serif}
-header{padding:16px 20px;border-bottom:1px solid var(--line)}
-h1{margin:0 0 4px;font-size:20px}
-header p{margin:0;color:var(--mute)}
-main{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0;border-left:1px solid var(--line)}
-.card{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 14px}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.5 -apple-system,"Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP",sans-serif}
+header{position:sticky;top:0;z-index:2;background:var(--bar);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+h1{margin:0;font-size:17px}
+#counts{color:var(--mute);font-size:13px}
+button{font:inherit;font-size:14px;min-height:40px;padding:6px 14px;border:1px solid #bbb;background:#fff;color:var(--ink);border-radius:6px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible,textarea:focus-visible{outline:2px solid #1f6fd1;outline-offset:2px}
+#copy{margin-left:auto;background:var(--ink);color:#fff;border-color:var(--ink)}
+#copied{font-size:13px;color:var(--ok)}
+.help{padding:10px 16px;color:var(--mute);font-size:13px;border-bottom:1px solid var(--line)}
+h2{margin:0;padding:14px 16px 8px;font-size:15px;border-bottom:1px solid var(--line)}
+h2 span{color:var(--mute);font-weight:400}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));border-left:1px solid var(--line)}
+.card{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.card.done{background:#f7fbf8}
+.head{display:flex;align-items:flex-start;gap:10px}
+.id{flex:none;font:700 18px/1 ui-monospace,Menlo,monospace}
+.ch{flex:none;font-size:18px;line-height:1}
+.who{color:var(--mute);font-size:12px}
 .top{display:flex;gap:10px;align-items:center}
 .top svg.big{width:120px;height:120px;flex:none}
 .exp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .exp svg{width:44px;height:44px;border:1px dashed var(--line)}
-.meta{margin-top:6px;font-size:12px;color:var(--mute)}
-.row{font-family:ui-monospace,Menlo,monospace;font-size:12px;margin-top:4px;word-break:break-all}
-.no{position:sticky}
+.row{font:12px/1.4 ui-monospace,Menlo,monospace;color:var(--mute);word-break:break-all}
+.ctl{display:flex;gap:8px;align-items:flex-start}
+.ctl button{flex:none}
+.ok.on{background:var(--ok);border-color:var(--ok);color:#fff}
+textarea{flex:1;font:inherit;font-size:16px;min-height:40px;height:40px;padding:8px 10px;border:1px solid #ccc;border-radius:6px;resize:vertical}
+textarea.has{border-color:#c58a00;background:#fffaf0}
+#fallback{display:none;padding:10px 16px;border-bottom:1px solid var(--line)}
+#fallback textarea{width:100%;height:10em}
+.empty{padding:16px;color:var(--mute)}
 </style></head><body>
 <header>
  <h1>bunkai パーツ表レビュー</h1>
- <p id="sum">読み込み中…</p>
+ <span id="counts">読み込み中…</span>
+ <span id="copied" aria-live="polite"></span>
+ <button id="copy" type="button">フィードバックをコピー</button>
 </header>
-<main id="grid"></main>
+<div id="fallback"><p>自動でコピーできなかったので、下の文章を選んでコピーしてください。</p><textarea readonly></textarea></div>
+<p class="help">色がパーツ、小さい数字が画の番号（KanjiVG の筆順）、右はパーツをばらして拡大したもの。分け方がよければ <b>OK</b>（下の「レビュー済み」へ移ります）。直したいときはメモに書いて、最後に「フィードバックをコピー」でまとめてチャットに貼ってください。OK とメモはこのブラウザに保存されます。表が直された字は、OK が外れてもう一度ここに並びます。</p>
+<h2>未レビュー <span id="n-todo"></span></h2>
+<div class="grid" id="todo"></div>
+<h2>レビュー済み <span id="n-done"></span></h2>
+<div class="grid" id="done"></div>
 <script>
 {
 const COLORS = ['#d23c2a', '#1f6fd1', '#1a9a5a', '#c58a00', '#8a3fc1', '#008b8b'];
+const KEY = 'bunkai.review.v1';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+const save = st => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 
+// parts.txt：「ID  字  名前:画 ...  [ok]」
 function parseTable(t) {
   const rows = [];
   for (const raw of t.split(/\r?\n/)) {
     const line = raw.replace(/#.*/, '').trim();
     if (!line) continue;
-    const [c, ...ps] = line.split(/\s+/);
-    rows.push({c, line, parts: ps.map(p => {
+    const tok = line.split(/\s+/);
+    const id = /^\d+$/.test(tok[0]) ? Number(tok.shift()) : 0;
+    const c = tok.shift();
+    const okInFile = tok.includes('ok');
+    const specs = tok.filter(p => p.includes(':'));
+    rows.push({id, c, okInFile, sig: specs.join(' '), parts: specs.map(p => {
       const i = p.lastIndexOf(':');
       return {label: p.slice(0, i), ids: p.slice(i + 1).split(',').flatMap(r => {
         const [a, b] = r.split('-').map(Number);
@@ -45,7 +79,6 @@ function parseTable(t) {
   }
   return rows;
 }
-// 筆画の書き始めの位置（番号を置く）
 const start = d => d.match(/-?\d*\.?\d+/g).slice(0, 2).map(Number);
 
 function bigSvg(st, parts) {
@@ -58,41 +91,93 @@ function bigSvg(st, parts) {
     const [x, y] = start(d);
     nums += `<text x="${x - 2}" y="${y - 1.5}" fill="${col}">${i + 1}</text>`;
   });
-  return `<svg class="big" viewBox="0 0 109 109"><g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${paths}</g><g font-size="6.5" font-family="ui-monospace,Menlo,monospace" text-anchor="end">${nums}</g></svg>`;
+  return `<svg class="big" viewBox="0 0 109 109" aria-hidden="true"><g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${paths}</g><g font-size="6.5" font-family="ui-monospace,Menlo,monospace" text-anchor="end">${nums}</g></svg>`;
 }
-function partSvg(st, p, k) {
-  // パーツの外枠に合わせて拡大（ばらした図）
-  const d = p.ids.map(i => st[i - 1]);
-  const pts = d.flatMap(s => { const v = s.match(/-?\d*\.?\d+/g).map(Number); return [[v[0], v[1]]]; });
-  return `<svg viewBox="0 0 109 109" data-k="${k}"><g fill="none" stroke="${COLORS[k % COLORS.length]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${d.map(s => `<path d="${esc(s)}"/>`).join('')}</g></svg>`;
+const partSvg = (st, p, k) => `<svg viewBox="0 0 109 109" aria-hidden="true"><g fill="none" stroke="${COLORS[k % COLORS.length]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${p.ids.map(i => `<path d="${esc(st[i - 1] || '')}"/>`).join('')}</g></svg>`;
+
+let rows = [], glyphs = {}, people = [], state = load();
+// このブラウザでの OK・メモ。表の行が変わったら（sig が違えば）使わない
+const local = r => { const s = state[r.id]; return s && s.sig === r.sig ? s : null; };
+const isDone = r => r.okInFile || !!(local(r) && local(r).ok);
+
+function card(r) {
+  const st = glyphs[r.c] || [], l = local(r) || {}, done = isDone(r);
+  const who = people.filter(n => n.includes(r.c));
+  return `<section class="card${done ? ' done' : ''}" data-id="${r.id}">
+    <div class="head"><span class="id">ID:${r.id}</span><span class="ch">${esc(r.c)}</span><span class="who">${r.parts.length} パーツ · ${st.length} 画 · ${esc(who.join('、'))}</span></div>
+    <div class="top">${bigSvg(st, r.parts)}<div class="exp">${r.parts.map((p, k) => partSvg(st, p, k)).join('')}</div></div>
+    <div class="row">${esc(r.sig)}</div>
+    <div class="ctl">
+      <button type="button" class="ok${done ? ' on' : ''}" ${r.okInFile ? 'disabled title="表でレビュー済みになっています"' : ''}>${done ? '✓ OK' : 'OK'}</button>
+      <textarea class="note${l.note ? ' has' : ''}" rows="1" placeholder="直したいこと（例：8画目は八のほうへ）" aria-label="ID:${r.id} ${esc(r.c)} のメモ">${esc(l.note || '')}</textarea>
+    </div>
+  </section>`;
 }
+
+function fitExploded(root) {
+  for (const svg of root.querySelectorAll('.exp svg')) {
+    const b = svg.querySelector('g').getBBox(), m = 4, s = Math.max(b.width, b.height) + m * 2;
+    if (s > m * 2) svg.setAttribute('viewBox', `${b.x + b.width / 2 - s / 2} ${b.y + b.height / 2 - s / 2} ${s} ${s}`);
+  }
+}
+
+function render() {
+  const todo = rows.filter(r => !isDone(r)), done = rows.filter(isDone);
+  const T = document.getElementById('todo'), D = document.getElementById('done');
+  T.innerHTML = todo.length ? todo.map(card).join('') : '<p class="empty">すべてレビュー済みです。</p>';
+  D.innerHTML = done.length ? done.map(card).join('') : '<p class="empty">まだありません。</p>';
+  fitExploded(T); fitExploded(D);
+  document.getElementById('n-todo').textContent = `${todo.length} 字`;
+  document.getElementById('n-done').textContent = `${done.length} 字`;
+  counts();
+}
+function counts() {
+  const notes = rows.filter(r => local(r) && local(r).note && local(r).note.trim()).length;
+  const done = rows.filter(isDone).length;
+  document.getElementById('counts').textContent = `${rows.length} 字 · レビュー済み ${done} · 未レビュー ${rows.length - done} · メモ ${notes}`;
+}
+
+function feedback() {
+  const newOk = rows.filter(r => !r.okInFile && local(r) && local(r).ok);
+  const notes = rows.filter(r => local(r) && local(r).note && local(r).note.trim());
+  const out = ['bunkai パーツ表レビュー'];
+  if (newOk.length) out.push('OK: ' + newOk.map(r => `ID:${r.id} ${r.c}`).join(', '));
+  if (notes.length) { out.push('直したい:'); for (const r of notes) out.push(`ID:${r.id} ${r.c} — ${local(r).note.trim().replace(/\s*\n\s*/g, ' / ')}`); }
+  if (out.length === 1) out.push('（OK もメモもまだありません）');
+  return out.join('\n');
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button.ok');
+  if (!b || b.disabled) return;
+  const r = rows.find(x => x.id === Number(b.closest('.card').dataset.id));
+  const l = local(r) || {sig: r.sig, note: ''};
+  l.ok = !l.ok; state[r.id] = l; save(state);
+  render();
+});
+document.addEventListener('input', e => {
+  if (!e.target.matches('textarea.note')) return;
+  const r = rows.find(x => x.id === Number(e.target.closest('.card').dataset.id));
+  const l = local(r) || {sig: r.sig, ok: false};
+  l.note = e.target.value; state[r.id] = l; save(state);
+  e.target.classList.toggle('has', !!l.note.trim());
+  counts();
+});
+document.getElementById('copy').addEventListener('click', async () => {
+  const text = feedback(), msg = document.getElementById('copied'), fb = document.getElementById('fallback');
+  try { await navigator.clipboard.writeText(text); msg.textContent = 'コピーしました'; fb.style.display = 'none'; }
+  catch (e) { const ta = fb.querySelector('textarea'); ta.value = text; fb.style.display = 'block'; ta.focus(); ta.select(); msg.textContent = ''; }
+  setTimeout(() => msg.textContent = '', 2500);
+});
 
 Promise.all([
   fetch('parts.txt').then(r => r.text()),
   fetch('glyphs.json').then(r => r.json()),
   fetch('names.txt').then(r => r.text()),
-]).then(([table, glyphs, names]) => {
-  const rows = parseTable(table);
-  const people = names.split(/\r?\n/).map(s => s.replace(/\s+https?:\/\/\S+$/, '').trim()).filter(Boolean);
-  const grid = document.getElementById('grid');
-  grid.innerHTML = rows.map(r => {
-    const st = glyphs[r.c] || [];
-    const who = people.filter(n => n.includes(r.c));
-    return `<section class="card" id="c-${r.c.codePointAt(0).toString(16)}">
-      <div class="top">${bigSvg(st, r.parts)}<div class="exp">${r.parts.map((p, k) => partSvg(st, p, k)).join('')}</div></div>
-      <div class="meta">${r.parts.length} パーツ · ${st.length} 画 · ${esc(who.join('、'))}</div>
-      <div class="row">${esc(r.line)}</div>
-    </section>`;
-  }).join('');
-  // ばらした図は、パーツの外枠いっぱいに拡大して見せる
-  for (const svg of grid.querySelectorAll('.exp svg')) {
-    const b = svg.querySelector('g').getBBox(), m = 4;
-    const s = Math.max(b.width, b.height) + m * 2;
-    svg.setAttribute('viewBox', `${b.x + b.width / 2 - s / 2} ${b.y + b.height / 2 - s / 2} ${s} ${s}`);
-  }
-  const n = rows.reduce((a, r) => a + r.parts.length, 0);
-  document.getElementById('sum').textContent =
-    `${rows.length} 字 · ${n} パーツ。色がパーツ、数字は画の番号（KanjiVG の筆順）。右はパーツをばらして拡大したもの。いちばん下の行が parts.txt の行。`;
+]).then(([table, g, names]) => {
+  rows = parseTable(table); glyphs = g;
+  people = names.split(/\r?\n/).map(s => s.replace(/\s+https?:\/\/\S+$/, '').trim()).filter(Boolean);
+  render();
 });
 }
 </script>

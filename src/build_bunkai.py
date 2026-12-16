@@ -6,7 +6,7 @@
   bunkai/names.txt（1 行に「名前 URL」）と bunkai/parts.txt（パーツ表）を読み、bunkai/glyphs.json を書く。
 
 出力：{字: [筆画, ...]}。筆画は SVG パスの d（数値は小数 1 桁）、KanjiVG の筆順どおり。座標は 109×109。
-検査：パーツ表の各行が、その字の全画をちょうど 1 回ずつ使っているか。名前の漢字で表に無い字（＝分けずに 1 パーツ）も知らせる。
+検査：パーツ表の各行が、その字の全画をちょうど 1 回ずつ使っているか。ID が重なっていないか。名前の漢字で表に無い字（＝分けずに 1 パーツ）も知らせる。
 メンバーが増えたら names.txt と parts.txt に足して、これを流し直す。
 """
 import json, os, re, sys
@@ -68,12 +68,23 @@ for c in chars:
         out[c] = s
 
 # パーツ表の検査
-errors, table = [], {}
+errors, table, ids = [], {}, {}
 for no, line in enumerate(open(os.path.join(DIR, 'parts.txt'), encoding='utf8'), 1):
     line = line.strip()
     if not line or line.startswith('#'):
         continue
-    c, *parts = line.split()
+    tok = line.split()
+    rid = tok.pop(0) if tok[0].isdigit() else None
+    c, *parts = tok
+    parts = [p for p in parts if ':' in p]           # 最後の ok（レビュー済み）などは飛ばす
+    if rid is None:
+        errors.append('%d: %s に ID が無い' % (no, c))
+    elif rid in ids:
+        errors.append('%d: ID %s が %s と重なっている' % (no, rid, ids[rid]))
+    else:
+        ids[rid] = c
+    if c in table:
+        errors.append('%d: %s が 2 行ある' % (no, c))
     used = []
     for p in parts:
         label, _, spec = p.rpartition(':')
