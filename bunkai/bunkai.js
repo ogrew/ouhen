@@ -189,8 +189,8 @@ function makeParts() {
 //  2. 線の接触：筆画の上に取った点どうしがすき間 GAP より近づくと押し返す。接点で押すので回転も生じる
 const SW = 3;          // 線幅（109 単位、KanjiVG と同じ）
 const GAP = 2;         // 線どうしのすき間（px）
-const INK = 0.42;      // パーツの外枠の面積の合計 ÷ 画面の面積（大きいほど字が大きい）
-const CUSHION = 1.15;  // 柔らかい円の面積の合計 ÷ 画面の面積（1 を超えると詰まりきる）
+const INK = 0.36;      // パーツの外枠の面積の合計 ÷ 画面の面積（大きいほど字が大きい）
+const CUSHION = 0.92;  // 柔らかい円の面積の合計 ÷ 画面の面積（1 を超えると詰まりきって窮屈になる）
 const SPACING = 3;     // 接触の点の間隔（109 単位）
 
 // 筆画を一定の間隔の点にする（109 単位、部品の外枠の中心が原点）
@@ -240,15 +240,23 @@ function fitScale() {
 function layoutScatter(parts) {
   bodies = parts.map(makeBody);
   fitScale();
-  for (const b of bodies) {
-    b.x = Math.random() * W; b.y = Math.random() * H;
+  // 画面をパーツの数だけのマスに区切り、1 マスに 1 個ずつ、少しずらして置く。
+  // はじめから一様に散っているので、開いた直後に場所を奪い合って震えることがない
+  const n = bodies.length, rows = Math.max(1, Math.round(Math.sqrt(n * H / W))), cols = Math.ceil(n / rows);
+  const cw = W / cols, ch = H / rows, cells = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push([c, r]);
+  for (let i = cells.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [cells[i], cells[j]] = [cells[j], cells[i]]; }
+  bodies.forEach((b, i) => {
+    const [c, r] = cells[i];
+    b.x = (c + 0.5 + (Math.random() - 0.5) * 0.5 + (r % 2 ? 0.25 : -0.25)) * cw;
+    b.y = (r + 0.5 + (Math.random() - 0.5) * 0.5) * ch;
     b.a = Math.random() * Math.PI * 2;
-  }
+  });
 }
 
 const KS = 0.02;     // 柔らかい円の押し合いの強さ
 const KC = 0.25;     // 線の接触の強さ
-const DAMP = 0.85, ADAMP = 0.85, VMAX = 8, WALL = 0.1;
+const DAMP = 0.82, ADAMP = 0.7, VMAX = 8, WALL = 0.1;
 
 // 点の世界座標（毎コマ更新）
 function updatePoints() {
