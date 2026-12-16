@@ -4,9 +4,10 @@
 
   KanjiVG の配布 zip（kanjivg-YYYYMMDD-main.zip）を展開した kanji/ を渡す。異体（ファイル名に - を含むもの）は使わない。
 
-出力：{字: 木}。木の節は配列 [名前, 分割番号, 子...]
+出力：{字: 木}。木の節は配列 [名前, 分割番号, 位置, 子...]
   名前    … kvg:element（無ければ ""）
   分割番号 … kvg:part（と kvg:number）。2 か所に分かれた部品（裏 の 衣 など）を後でつなぐため。無ければ ""
+  位置    … kvg:position（left / right / top / bottom など。無ければ ""）。名前のない部品（羽 の 习 など）を見分けるため
   子      … 文字列なら筆画（SVG の d、数値は小数 1 桁）、配列なら子の節
 座標は KanjiVG の 109×109。分解（1 段／最後まで）はブラウザ側（bunkai.js）で行う。
 """
@@ -45,7 +46,7 @@ def node(g):
     part = g.get(NS + 'part') or ''
     if part and g.get(NS + 'number'):
         part += '.' + g.get(NS + 'number')
-    out = [g.get(NS + 'element') or '', part]
+    out = [g.get(NS + 'element') or '', part, g.get(NS + 'position') or '']
     for k in g:
         if k.tag == SVG + 'g':
             out.append(node(k))

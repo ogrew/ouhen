@@ -55,10 +55,10 @@ function parsePath(d) {
 }
 
 // ---------- 木 → パーツ ----------
-// 節：{e, p(分割の鍵), groups, loose(筆画), parent}
+// 節：{e, p(分割の鍵), pos(位置), groups, loose(筆画), parent}
 function buildTree(arr, strokes, parent) {
-  const n = {e: arr[0], p: arr[1] ? arr[0] + '|' + (arr[1].split('.')[1] || '') : '', groups: [], loose: [], parent};
-  for (let i = 2; i < arr.length; i++) {
+  const n = {e: arr[0], p: arr[1] ? arr[0] + '|' + (arr[1].split('.')[1] || '') : '', pos: arr[2], groups: [], loose: [], parent};
+  for (let i = 3; i < arr.length; i++) {
     const k = arr[i];
     if (typeof k === 'string') { strokes.push(parsePath(k)); n.loose.push(strokes.length - 1); }
     else n.groups.push(buildTree(k, strokes, n));
@@ -66,7 +66,11 @@ function buildTree(arr, strokes, parent) {
   return n;
 }
 const allStrokes = n => n.loose.concat(...n.groups.map(allStrokes));
-const hasNamed = n => n.groups.some(c => c.e || hasNamed(c));
+// 部品として数えるまとまり：名前があるもの。名前がなくても、位置が記録されていて 2 画以上あるもの（羽 の 习 など）。
+// 1 画だけのまとまり（二 の上下など）は部品にしない
+const countStrokes = n => n.loose.length + n.groups.reduce((s, c) => s + countStrokes(c), 0);
+const isComp = c => !!c.e || (!!c.pos && countStrokes(c) >= 2);
+const hasNamed = n => n.groups.some(c => isComp(c) || hasNamed(c));
 const atomic = n => !hasNamed(n);
 const isDesc = (a, anc) => { for (let x = a.parent; x; x = x.parent) if (x === anc) return true; return false; };
 function splitsIn(n, out = []) { for (const c of n.groups) { if (c.p) out.push(c); splitsIn(c, out); } return out; }
