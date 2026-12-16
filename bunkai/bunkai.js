@@ -1,5 +1,6 @@
-// bunkai — 名前の漢字を IDC の構成どおり部品にほどき、キャンバスに転がす。
-// データ：kanji.json（src/build_bunkai.py、KanjiVG の部品の木と筆画）。座標は 109×109。
+// bunkai — メンバーの名前の漢字をパーツにほどき、キャンバスに転がす。
+// データ：glyphs.json（src/build_bunkai.py、名前と社名に使う字の KanjiVG の筆画）、parts.txt（どの画をどのパーツにするかの表）、
+//         names.txt（1 行に「名前 URL」）。座標は 109×109。
 'use strict';
 
 
@@ -7,9 +8,9 @@ const cv = document.getElementById('stage');
 const g = cv.getContext('2d');
 const $ = id => document.getElementById(id);
 
-let KVG = null;          // {字: 木}
+let GLYPHS = null;       // {字: [SVG パス, ...]}（KanjiVG の筆順）
+let TABLE = new Map();   // 字 → [[画番号（0 から）, ...], ...]（parts.txt）
 let NAMES = [];          // [{name: '伊藤 直樹', url: 'https://prty.jp/members/naoki_ito'}, ...]
-let depth = Infinity;    // 1 または Infinity
 let bodies = [];         // キャンバス上のパーツ
 let W = 0, H = 0, DPR = 1;
 let K = 1;               // 109 単位 → px
@@ -52,78 +53,26 @@ function parsePath(d) {
   return pts;
 }
 
-// ---------- 木 → パーツ ----------
-// 節：{e, p(分割の鍵), pos(位置), groups, loose(筆画), parent}
-function buildTree(arr, strokes, parent) {
-  const n = {e: arr[0], p: arr[1] ? arr[0] + '|' + (arr[1].split('.')[1] || '') : '', pos: arr[2], groups: [], loose: [], parent};
-  for (let i = 3; i < arr.length; i++) {
-    const k = arr[i];
-    if (typeof k === 'string') { strokes.push(parsePath(k)); n.loose.push(strokes.length - 1); }
-    else n.groups.push(buildTree(k, strokes, n));
-  }
-  return n;
-}
-const allStrokes = n => n.loose.concat(...n.groups.map(allStrokes));
-// 部品として数えるまとまり：名前があるもの。名前がなくても、位置が記録されていて 2 画以上あるもの（羽 の 习 など）。
-// 1 画だけのまとまり（二 の上下など）は部品にしない
-const countStrokes = n => n.loose.length + n.groups.reduce((s, c) => s + countStrokes(c), 0);
-const isComp = c => !!c.e || (!!c.pos && countStrokes(c) >= 2);
-const hasNamed = n => n.groups.some(c => isComp(c) || hasNamed(c));
-const atomic = n => !hasNamed(n);
-const isDesc = (a, anc) => { for (let x = a.parent; x; x = x.parent) if (x === anc) return true; return false; };
-function splitsIn(n, out = []) { for (const c of n.groups) { if (c.p) out.push(c); splitsIn(c, out); } return out; }
-
-// maxDepth：1 なら 1 段、Infinity なら最後まで。返り値：[{e, s:[筆画番号]}]
-function decompose(root, maxDepth) {
-  let r = root;
-  while (r.groups.length === 1 && !r.loose.length) r = r.groups[0];
-  if (atomic(r)) return [{e: root.e, s: allStrokes(r)}];
-  const ent = [];
-  (function expand(n, d) {
-    for (const c of n.groups) {
-      if (c.p || d + 1 >= maxDepth || atomic(c)) ent.push(c);
-      else expand(c, d + 1);
-    }
-    if (n.loose.length) ent.push({e: '', loose: n.loose, groups: [], p: ''});
-  })(r, 0);
-  // 2 か所に分かれた部品（裏 の 衣 など）：相方が外にあるなら、入れ物から抜き出して相方とつなぐ
-  const splits = splitsIn(r);
-  const extract = new Set();
-  for (const n of ent) {
-    if (n.p || !n.parent) continue;
-    for (const s of splits) {
-      if (!isDesc(s, n)) continue;
-      if (splits.some(o => o !== s && o.p === s.p && !isDesc(o, n))) extract.add(s);
-    }
-  }
-  // 抜き出すものの中にさらに抜き出すもの（重 の 千 の中の 十）があれば、外側だけを抜き出す（画が二重にならないように）
-  for (const x of [...extract]) for (const y of extract) if (y !== x && isDesc(x, y)) { extract.delete(x); break; }
-  const out = [], byKey = new Map();
-  const take = (n, strokes) => {
-    if (!strokes.length) return;
-    if (n.p) {
-      if (byKey.has(n.p)) { byKey.get(n.p).s.push(...strokes); return; }
-      const q = {e: n.e, s: strokes}; byKey.set(n.p, q); out.push(q); return;
-    }
-    out.push({e: n.e, s: strokes});
-  };
-  for (const n of ent) {
-    let s = allStrokes(n);
-    if (!n.p) for (const x of extract) if (isDesc(x, n)) { const rm = new Set(allStrokes(x)); s = s.filter(i => !rm.has(i)); }
-    take(n, s);
-  }
-  for (const x of extract) if (!ent.includes(x)) take(x, allStrokes(x));
-  return out;
-}
-
-const CHAR = new Map(); // 字 → {strokes, root}
-function charInfo(c) {
-  if (!CHAR.has(c)) {
-    const t = KVG[c];
-    if (!t) CHAR.set(c, null);
-    else { const strokes = []; CHAR.set(c, {strokes, root: buildTree(t, strokes, null)}); }
-  }
+// ---------- 字 → パーツ ----------
+const CHAR = new Map(); // 字 → 折れ線の配列
+function charStrokes(c) {
+  if (!CHAR.has(c)) CHAR.set(c, GLYPHS[c] ? GLYPHS[c].map(parsePath) : null);
   return CHAR.get(c);
+}
+
+// parts.txt：1 行に 1 字「字  名前:画  名前:画 ...」。画は 1 から、1-3 のような範囲も書ける。# から後は注釈
+function parseTable(t) {
+  const m = new Map();
+  for (const raw of t.split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, '').trim();
+    if (!line) continue;
+    const [c, ...ps] = line.split(/\s+/);
+    m.set(c, ps.map(p => p.slice(p.lastIndexOf(':') + 1).split(',').flatMap(r => {
+      const [a, b] = r.split('-').map(Number);
+      return Array.from({length: (b || a) - a + 1}, (_, i) => a + i - 1);
+    })));
+  }
+  return m;
 }
 
 function bbox(strokes, ids) {
@@ -170,22 +119,16 @@ function makeParts() {
   NAMES.forEach(({name}, mi) => {
     [...name].forEach((c, ci) => {
       if (/\s/.test(c)) return;
-      const info = charInfo(c);
-      if (info && !isHan(c)) {
-        // かな・ローマ字：分解せず、KanjiVG の筆画で 1 文字をそのまま 1 パーツにする（漢字の部品と同じ線）
-        const ids = info.strokes.map((_, i) => i);
-        parts.push({e: c, strokes: info.strokes, O: bbox(info.strokes, ids), src: {mi, ci, c}});
-        return;
-      }
-      if (!info) {
+      const st = charStrokes(c);
+      if (!st) {
         // KanjiVG に無い文字だけ、予備としてフォントで描く
         const t = textGlyph(c);
         if (t) parts.push({e: c, text: c, O: t.O, tpts: t.pts, src: {mi, ci, c}});
         return;
       }
-      for (const q of decompose(info.root, depth)) {
-        parts.push({e: q.e, strokes: q.s.map(i => info.strokes[i]), O: bbox(info.strokes, q.s), src: {mi, ci, c}});
-      }
+      // パーツ表にある漢字は表のとおりに分ける。表に無い字（かな・ローマ字も）は 1 字まるごと 1 パーツ
+      const groups = (isHan(c) && TABLE.get(c)) || [st.map((_, i) => i)];
+      for (const ids of groups) parts.push({strokes: ids.map(i => st[i]), O: bbox(st, ids), src: {mi, ci, c}});
     });
   });
   return parts;
@@ -266,10 +209,10 @@ function titleGlyphs() {
   TG = [];
   const n = [...TITLE].length;
   [...TITLE].forEach((c, i) => {
-    const info = charInfo(c);
-    if (!info) return;
+    const st = charStrokes(c);
+    if (!st) return;
     const ox = (i - (n - 1) / 2) * TADV - 54.5, oy = -54.5;
-    for (const st of info.strokes) TG.push(st.map((v, j) => v + (j % 2 ? oy : ox)));
+    for (const p of st) TG.push(p.map((v, j) => v + (j % 2 ? oy : ox)));
   });
   return TG;
 }
@@ -594,13 +537,6 @@ function rebuild() {
   const nk = NAMES.reduce((s, n) => s + [...n.name].filter(c => !/\s/.test(c)).length, 0);
   $('status').textContent = `${NAMES.length} names · ${nk} chars → ${bodies.length} parts`;
 }
-function setDepth(d) {
-  depth = d;
-  $('d1').classList.toggle('on', d === 1); $('dall').classList.toggle('on', d !== 1);
-  rebuild();
-}
-$('d1').onclick = () => setDepth(1);
-$('dall').onclick = () => setDepth(Infinity);
 $('scatter').onclick = rebuild;
 // names.txt：1 行に 1 人、「名前 URL」
 const splitNames = t => t.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(line => {
@@ -610,12 +546,14 @@ const splitNames = t => t.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(
 window.addEventListener('resize', resize);
 
 (async function init() {
-  const [text, kvg] = await Promise.all([
+  const [names, table, glyphs] = await Promise.all([
     fetch('names.txt').then(r => r.text()),
-    fetch('kanji.json').then(r => r.json()),
+    fetch('parts.txt').then(r => r.text()),
+    fetch('glyphs.json').then(r => r.json()),
   ]);
-  NAMES = splitNames(text);
-  KVG = kvg;
+  NAMES = splitNames(names);
+  TABLE = parseTable(table);
+  GLYPHS = glyphs;
   resize();
   rebuild();
   requestAnimationFrame(loop);

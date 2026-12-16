@@ -1,75 +1,101 @@
-"""bunkai/kanji.json を作る：KanjiVG の全字の部品の木を、筆画の SVG パスつきで小さくまとめる。
+"""bunkai/glyphs.json を作る：名前と社名に使う字の筆画（KanjiVG）だけを集める。あわせて bunkai/parts.txt を検査する。
 
-使い方:  python src/build_bunkai.py  <KanjiVG の kanji/ ディレクトリ>  bunkai/kanji.json
+使い方:  python src/build_bunkai.py  <KanjiVG の kanji/ ディレクトリ>  [bunkai]
 
   KanjiVG の配布 zip（kanjivg-YYYYMMDD-main.zip）を展開した kanji/ を渡す。異体（ファイル名に - を含むもの）は使わない。
+  bunkai/names.txt（1 行に「名前 URL」）と bunkai/parts.txt（パーツ表）を読み、bunkai/glyphs.json を書く。
 
-出力：{字: 木}。木の節は配列 [名前, 分割番号, 位置, 子...]
-  名前    … kvg:element（無ければ ""）
-  分割番号 … kvg:part（と kvg:number）。2 か所に分かれた部品（裏 の 衣 など）を後でつなぐため。無ければ ""
-  位置    … kvg:position（left / right / top / bottom など。無ければ ""）。名前のない部品（羽 の 习 など）を見分けるため
-  子      … 文字列なら筆画（SVG の d、数値は小数 1 桁）、配列なら子の節
-座標は KanjiVG の 109×109。分解（1 段／最後まで）はブラウザ側（bunkai.js）で行う。
+出力：{字: [筆画, ...]}。筆画は SVG パスの d（数値は小数 1 桁）、KanjiVG の筆順どおり。座標は 109×109。
+検査：パーツ表の各行が、その字の全画をちょうど 1 回ずつ使っているか。名前の漢字で表に無い字（＝分けずに 1 パーツ）も知らせる。
+メンバーが増えたら names.txt と parts.txt に足して、これを流し直す。
 """
 import json, os, re, sys
 import xml.etree.ElementTree as ET
 
-SRC = sys.argv[1] if len(sys.argv) > 1 else 'kanji'
-OUT = sys.argv[2] if len(sys.argv) > 2 else 'bunkai/kanji.json'
-NS = '{http://kanjivg.tagaini.net}'
+SRC = sys.argv[1]
+DIR = sys.argv[2] if len(sys.argv) > 2 else 'bunkai'
+TITLE = '株式会社パーティー'   # bunkai.js の TITLE と同じ
 SVG = '{http://www.w3.org/2000/svg}'
-num = re.compile(r'-?\d*\.?\d+(?:e-?\d+)?')
+HAN = re.compile(r'[㐀-鿿豈-﫿]')
 
 
 def short(d):
-    out = ''
-    prev_num = False
+    out, prev_num, last = '', False, ''
     for tok in re.findall(r'[A-Za-z]|-?\d*\.?\d+(?:e-?\d+)?', d):
         if tok.isalpha():
             out += tok; prev_num = False; continue
-        v = round(float(tok), 1)
-        s = ('%.1f' % v).rstrip('0').rstrip('.')
+        s = ('%.1f' % round(float(tok), 1)).rstrip('0').rstrip('.')
         if s in ('-0', ''):
             s = '0'
         if s.startswith('0.'):
             s = s[1:]
         elif s.startswith('-0.'):
             s = '-' + s[2:]
-        # 区切り：負の数は - が区切りを兼ねる。前の数に . があり、この数が . で始まるなら区切り不要
+        # 負の数は - が区切りを兼ねる。前の数に . があり、この数が . で始まるなら区切り不要
         if prev_num and not s.startswith('-') and not (s.startswith('.') and '.' in last):
             out += ','
         out += s; last = s; prev_num = True
     return out
 
 
-def node(g):
-    part = g.get(NS + 'part') or ''
-    if part and g.get(NS + 'number'):
-        part += '.' + g.get(NS + 'number')
-    out = [g.get(NS + 'element') or '', part, g.get(NS + 'position') or '']
-    for k in g:
-        if k.tag == SVG + 'g':
-            out.append(node(k))
-        elif k.tag == SVG + 'path':
-            out.append(short(k.get('d')))
-    return out
-
-
-res = {}
-for fn in sorted(os.listdir(SRC)):
-    if not fn.endswith('.svg') or '-' in fn:
-        continue
-    cp = int(fn[:-4], 16)
-    root = ET.parse(os.path.join(SRC, fn)).getroot()
-    top = None
+def strokes(c):
+    fn = os.path.join(SRC, '%05x.svg' % ord(c))
+    if not os.path.exists(fn):
+        return None
+    root = ET.parse(fn).getroot()
     for g in root.iter(SVG + 'g'):
         if (g.get('id') or '').startswith('kvg:StrokePaths_'):
-            top = next((k for k in g if k.tag == SVG + 'g'), None)
-            break
-    if top is None:
+            return [short(p.get('d')) for p in g.iter(SVG + 'path')]
+    return None
+
+
+names = []
+for line in open(os.path.join(DIR, 'names.txt'), encoding='utf8'):
+    line = line.strip()
+    if line:
+        names.append(re.sub(r'\s+https?://\S+$', '', line))
+chars = []
+for c in ''.join(names) + TITLE:
+    if not c.isspace() and c not in chars:
+        chars.append(c)
+
+out, missing = {}, []
+for c in chars:
+    s = strokes(c)
+    if s is None:
+        missing.append(c)
+    else:
+        out[c] = s
+
+# パーツ表の検査
+errors, table = [], {}
+for no, line in enumerate(open(os.path.join(DIR, 'parts.txt'), encoding='utf8'), 1):
+    line = line.strip()
+    if not line or line.startswith('#'):
         continue
-    res[chr(cp)] = node(top)
-print(len(res), 'chars')
-os.makedirs(os.path.dirname(OUT) or '.', exist_ok=True)
-json.dump(res, open(OUT, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
-print('->', OUT, os.path.getsize(OUT) // 1024, 'KB')
+    c, *parts = line.split()
+    used = []
+    for p in parts:
+        label, _, spec = p.rpartition(':')
+        for r in spec.split(','):
+            a, _, b = r.partition('-')
+            used += list(range(int(a), int(b or a) + 1))
+    table[c] = True
+    if c not in out:
+        errors.append('%d: %s は名前にも社名にも無いか、KanjiVG に無い' % (no, c))
+        continue
+    n = len(out[c])
+    if sorted(used) != list(range(1, n + 1)):
+        errors.append('%d: %s の画が合わない（%d 画。使った画 %s）' % (no, c, n, sorted(used)))
+whole = [c for c in chars if HAN.match(c) and c not in table and c not in TITLE]
+
+print(len(out), 'chars ->', os.path.join(DIR, 'glyphs.json'))
+if missing:
+    print('KanjiVG に無い字（フォントで描く）:', ''.join(missing))
+if whole:
+    print('パーツ表に無い漢字（1 字まるごと 1 パーツ）:', ''.join(whole))
+if errors:
+    print('\n'.join(errors))
+    sys.exit(1)
+json.dump(out, open(os.path.join(DIR, 'glyphs.json'), 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
+print(os.path.getsize(os.path.join(DIR, 'glyphs.json')) // 1024, 'KB')

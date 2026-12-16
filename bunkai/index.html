@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>bunkai</title>
-<meta name="claude:search" content="名前の漢字を部品（偏・旁・冠・脚など）に分解し、白いキャンバスいっぱいに散らばらせるインタラクティブな作品。中央には社名が読める形で固定され、部品はそれを避けて広がる。部品をクリックすると、その字を名前に持つ人のページへ移る。部品は回転した向きで転がり、風船のようにゆるく押し合って重ならない。ドラッグで部品を掴んで動かせ、分解の深さを 1 段と最後までで切り替えられる。かなやローマ字は 1 文字ずつそのまま転がる。">
+<meta name="claude:search" content="名前の漢字を部品（偏・旁・冠・脚など）に分解し、白いキャンバスいっぱいに散らばらせるインタラクティブな作品。中央には社名が読める形で固定され、部品はそれを避けて広がる。部品をクリックすると、その字を名前に持つ人のページへ移る。部品は回転した向きで転がり、風船のようにゆるく押し合って重ならない。ドラッグで部品を掴んで動かせ、かなやローマ字は 1 文字ずつそのまま転がる。">
 <style>
 @font-face{font-family:'Mono';src:url('../mono.woff2') format('woff2');font-weight:400;font-display:swap}
 @font-face{font-family:'Mono';src:url('../mono-bold.woff2') format('woff2');font-weight:700;font-display:swap}
@@ -12,8 +12,6 @@ body{margin:0;display:flex;flex-direction:column;font:13px/1.5 -apple-system,"He
 header{border-bottom:1px solid var(--line);flex:none}
 .bar{padding:8px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .ttl{font-family:'Mono',ui-monospace,monospace;font-weight:700;letter-spacing:.08em}
-.seg{display:flex}
-.seg button{border-radius:0} .seg button+button{border-left:none}
 button{font:inherit;border:1px solid var(--line);background:var(--paper);color:var(--fg);padding:4px 8px;border-radius:2px;cursor:pointer}
 button:hover{border-color:var(--fg)} button.on{background:var(--fg);color:var(--paper);border-color:var(--fg)}
 .hint{color:var(--mute);font-size:12px;font-family:'Mono',ui-monospace,monospace}
@@ -24,8 +22,6 @@ footer a{color:var(--mute)}
 <header>
  <div class="bar">
   <span class="ttl">bunkai</span>
-  <span class="hint">Depth</span>
-  <span class="seg"><button id="d1">1 段</button><button id="dall" class="on">最後まで</button></span>
   <button id="scatter">⚄ Scatter</button>
   <span id="status" class="hint">loading…</span>
 

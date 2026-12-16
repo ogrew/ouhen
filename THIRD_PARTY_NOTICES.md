@@ -14,7 +14,7 @@
 - 加工方法：[`src/build_parts.py`](src/build_parts.py)（囲み部品の判定は [`src/build_jigumi_parts.py`](src/build_jigumi_parts.py)）。
 - 対象（2）：`match.json` の全体。同じ `kvg_all.json` の `tree` から、字の木のいちばん上が子 2 つ（位置属性 left/right または top/bottom）の字を集め、`parts.json` にある部品名どうしの組み合わせ → 字の表にした（偏＋旁 3,621 組・冠＋脚 1,245 組）。加工方法：[`src/build_match.py`](src/build_match.py)。
 - 対象（3）：`match-glyphs.json` の全体。`match.json` に出てくる 4,866 字について、`kvg_all.json` の `tree` の筆画をそのまま集め、座標を 1/10（KanjiVG の 109 単位の整数）にし、16 点から 9 点に間引いた。加工方法：同じ [`src/build_match.py`](src/build_match.py)。
-- 対象（4）：`bunkai/kanji.json` の全体（試作 bunkai）。KanjiVG の配布物 kanjivg-20250816-main.zip の `kanji/` から、異体を除く 6,702 字について、部品の木（`kvg:element`・`kvg:part`・`kvg:number`・`kvg:position`）と筆画の SVG パスを取り出し、数値を小数 1 桁に丸めた。加工方法：[`src/build_bunkai.py`](src/build_bunkai.py)。画面では、これを部品ごとに分けて描画する。
+- 対象（4）：`bunkai/glyphs.json` の全体（試作 bunkai）。KanjiVG の配布物 kanjivg-20250816-main.zip の `kanji/` から、`bunkai/names.txt` の名前と社名に使う字（異体を除く）の筆画の SVG パスを取り出し、数値を小数 1 桁に丸めた。加工方法：[`src/build_bunkai.py`](src/build_bunkai.py)。画面では、これを `bunkai/parts.txt`（どの画をどのパーツにするかの表。KanjiVG の部品の木から [`src/draft_parts.py`](src/draft_parts.py) で作った下書きを、人が見て直したもの）に従ってパーツに分けて描画する。
 
 `kvg_all.json` には KANJIDIC2 由来の読み・意味（`info` など）も含まれますが、`build_parts.py`・`build_jigumi_parts.py`・`build_match.py` は `tree` だけを読みます。`parts.json`・`match.json`・`match-glyphs.json` に KANJIDIC2 や IDS（CJKVI-IDS / CHISE）のデータは含まれません。
 

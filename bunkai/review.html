@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>bunkai パーツ表レビュー</title>
+<meta name="claude:search" content="名前の漢字を、どの画のまとまりでパーツに分けるかを 1 字ずつ見比べるレビュー用の一覧。字ごとにパーツを色分けして描き、画の番号と、パーツをばらして並べた図、表の行を添える。">
+<style>
+:root{color-scheme:light;--ink:#111;--mute:#777;--line:#e2e2e2}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:14px/1.5 -apple-system,"Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP",sans-serif}
+header{padding:16px 20px;border-bottom:1px solid var(--line)}
+h1{margin:0 0 4px;font-size:20px}
+header p{margin:0;color:var(--mute)}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0;border-left:1px solid var(--line)}
+.card{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 14px}
+.top{display:flex;gap:10px;align-items:center}
+.top svg.big{width:120px;height:120px;flex:none}
+.exp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.exp svg{width:44px;height:44px;border:1px dashed var(--line)}
+.meta{margin-top:6px;font-size:12px;color:var(--mute)}
+.row{font-family:ui-monospace,Menlo,monospace;font-size:12px;margin-top:4px;word-break:break-all}
+.no{position:sticky}
+</style></head><body>
+<header>
+ <h1>bunkai パーツ表レビュー</h1>
+ <p id="sum">読み込み中…</p>
+</header>
+<main id="grid"></main>
+<script>
+{
+const COLORS = ['#d23c2a', '#1f6fd1', '#1a9a5a', '#c58a00', '#8a3fc1', '#008b8b'];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+function parseTable(t) {
+  const rows = [];
+  for (const raw of t.split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, '').trim();
+    if (!line) continue;
+    const [c, ...ps] = line.split(/\s+/);
+    rows.push({c, line, parts: ps.map(p => {
+      const i = p.lastIndexOf(':');
+      return {label: p.slice(0, i), ids: p.slice(i + 1).split(',').flatMap(r => {
+        const [a, b] = r.split('-').map(Number);
+        return Array.from({length: (b || a) - a + 1}, (_, k) => a + k);
+      })};
+    })});
+  }
+  return rows;
+}
+// 筆画の書き始めの位置（番号を置く）
+const start = d => d.match(/-?\d*\.?\d+/g).slice(0, 2).map(Number);
+
+function bigSvg(st, parts) {
+  const owner = [];
+  parts.forEach((p, k) => p.ids.forEach(i => owner[i] = k));
+  let paths = '', nums = '';
+  st.forEach((d, i) => {
+    const col = COLORS[owner[i + 1] % COLORS.length];
+    paths += `<path d="${esc(d)}" stroke="${col}"/>`;
+    const [x, y] = start(d);
+    nums += `<text x="${x - 2}" y="${y - 1.5}" fill="${col}">${i + 1}</text>`;
+  });
+  return `<svg class="big" viewBox="0 0 109 109"><g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${paths}</g><g font-size="6.5" font-family="ui-monospace,Menlo,monospace" text-anchor="end">${nums}</g></svg>`;
+}
+function partSvg(st, p, k) {
+  // パーツの外枠に合わせて拡大（ばらした図）
+  const d = p.ids.map(i => st[i - 1]);
+  const pts = d.flatMap(s => { const v = s.match(/-?\d*\.?\d+/g).map(Number); return [[v[0], v[1]]]; });
+  return `<svg viewBox="0 0 109 109" data-k="${k}"><g fill="none" stroke="${COLORS[k % COLORS.length]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${d.map(s => `<path d="${esc(s)}"/>`).join('')}</g></svg>`;
+}
+
+Promise.all([
+  fetch('parts.txt').then(r => r.text()),
+  fetch('glyphs.json').then(r => r.json()),
+  fetch('names.txt').then(r => r.text()),
+]).then(([table, glyphs, names]) => {
+  const rows = parseTable(table);
+  const people = names.split(/\r?\n/).map(s => s.replace(/\s+https?:\/\/\S+$/, '').trim()).filter(Boolean);
+  const grid = document.getElementById('grid');
+  grid.innerHTML = rows.map(r => {
+    const st = glyphs[r.c] || [];
+    const who = people.filter(n => n.includes(r.c));
+    return `<section class="card" id="c-${r.c.codePointAt(0).toString(16)}">
+      <div class="top">${bigSvg(st, r.parts)}<div class="exp">${r.parts.map((p, k) => partSvg(st, p, k)).join('')}</div></div>
+      <div class="meta">${r.parts.length} パーツ · ${st.length} 画 · ${esc(who.join('、'))}</div>
+      <div class="row">${esc(r.line)}</div>
+    </section>`;
+  }).join('');
+  // ばらした図は、パーツの外枠いっぱいに拡大して見せる
+  for (const svg of grid.querySelectorAll('.exp svg')) {
+    const b = svg.querySelector('g').getBBox(), m = 4;
+    const s = Math.max(b.width, b.height) + m * 2;
+    svg.setAttribute('viewBox', `${b.x + b.width / 2 - s / 2} ${b.y + b.height / 2 - s / 2} ${s} ${s}`);
+  }
+  const n = rows.reduce((a, r) => a + r.parts.length, 0);
+  document.getElementById('sum').textContent =
+    `${rows.length} 字 · ${n} パーツ。色がパーツ、数字は画の番号（KanjiVG の筆順）。右はパーツをばらして拡大したもの。いちばん下の行が parts.txt の行。`;
+});
+}
+</script>
+</body></html>
