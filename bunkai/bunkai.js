@@ -16,9 +16,11 @@ let bodies = [];         // キャンバス上のパーツ
 let W = 0, H = 0, DPR = 1;
 let K = 1;               // 109 単位 → px
 let grab = null;         // {b, dx, dy}
-// ホバー：同じ人の名前から来たパーツを少し太く、ほかを薄くする。HL は 0..1 でなめらかに変わる
-let hoverMi = -1, hiMi = -1, HL = 0;
-const HL_WIDTH = 1.6, HL_DIM = 0.72, HL_SPEED = 0.12;
+// ホバー：同じ人の名前から来たパーツを少し太く、ほかを薄くする。
+// 切り替えはマウスの位置から波のように広がり（WAVE_SPEED px/秒）、波が届いたパーツから順に HL_EASE でじわっと変わる
+let hoverMi = -1, lastPtr = [0, 0];
+let WAVE = {mi: -1, x: 0, y: 0, t0: 0};
+const HL_WIDTH = 1.6, HL_DIM = 0.72, HL_EASE = 0.05, WAVE_SPEED = 700;
 
 // ---------- 筆画：SVG パス → 折れ線 ----------
 function parsePath(d) {
@@ -302,6 +304,7 @@ function layoutScatter(parts) {
 const KS = 0.02;     // 柔らかい円の押し合いの強さ
 const KC = 0.25;     // 線の接触の強さ
 const DAMP = 0.82, ADAMP = 0.7, VMAX = 8, WALL = 0.1;
+const FLOW = 0.13;   // 流れるプールのいちばん速いところ（px/コマ。60 コマ/秒で約 8 px/秒）
 
 // 点の世界座標（毎コマ更新）
 function updatePoints() {
@@ -435,6 +438,20 @@ function step() {
     }
   }
 
+  // 5. 流れるプール：枠の中をゆっくり一周する流れ（流れ関数 ψ = sin(πx/W)·sin(πy/H)）。
+  //    壁に向かう成分がないので端に溜まらない。端ほど速く、中央（社名のあたり）はほぼ止まる。
+  //    パーツは流れの渦に合わせてゆっくり回る
+  const A = FLOW * Math.min(W, H) / Math.PI;
+  const wz = A * Math.PI * Math.PI * (1 / (W * W) + 1 / (H * H)) / 2;
+  for (const b of bodies) {
+    if (b === gb) continue;
+    const sx = Math.sin(Math.PI * b.x / W), cx = Math.cos(Math.PI * b.x / W);
+    const sy = Math.sin(Math.PI * b.y / H), cy = Math.cos(Math.PI * b.y / H);
+    b.vx += A * Math.PI / H * sx * cy * (1 - DAMP);
+    b.vy -= A * Math.PI / W * cx * sy * (1 - DAMP);
+    b.va -= wz * sx * sy * (1 - ADAMP);
+  }
+
   for (const b of bodies) {
     if (b === gb) { b.vx = b.vy = b.va = 0; continue; }
     b.vx *= DAMP; b.vy *= DAMP; b.va *= ADAMP;
@@ -460,15 +477,27 @@ function draw() {
     for (let j = 2; j < s.length; j += 2) g.lineTo(s[j], s[j+1]);
   }
   g.stroke();
+  // 強調の波：対象の人が変わったら、そこから新しい波を出す
   const target = grab ? grab.b.p.src.mi : hoverMi;
-  if (target >= 0) hiMi = target;
-  HL += ((target >= 0 ? 1 : 0) - HL) * HL_SPEED;
-  if (HL < 0.01 && target < 0) { HL = 0; hiMi = -1; }
-  const hl = b => HL > 0 && b.p.src && b.p.src.mi === hiMi;
-  const order = HL > 0 ? bodies.filter(b => !hl(b)).concat(bodies.filter(hl)) : bodies;   // 強調するものを上に
+  const now = performance.now();
+  if (target !== WAVE.mi) {
+    const [ox, oy] = grab ? [grab.b.x, grab.b.y] : lastPtr;
+    WAVE = {mi: target, x: ox, y: oy, t0: now};
+  }
+  const reach = (now - WAVE.t0) / 1000 * WAVE_SPEED;
+  let anyEm = false;
+  for (const b of bodies) {
+    if (b.tm === undefined) { b.tm = -1; b.em = 0; b.dm = 0; }
+    if (b.tm !== WAVE.mi && Math.hypot(b.x - WAVE.x, b.y - WAVE.y) <= reach) b.tm = WAVE.mi;
+    const mine = b.tm >= 0 && b.p.src.mi === b.tm;
+    b.em += ((mine ? 1 : 0) - b.em) * HL_EASE;
+    b.dm += ((b.tm >= 0 && !mine ? 1 : 0) - b.dm) * HL_EASE;
+    if (b.em > 0.005) anyEm = true;
+  }
+  const order = anyEm ? bodies.filter(b => b.em <= 0.005).concat(bodies.filter(b => b.em > 0.005)) : bodies;   // 強調するものを上に
   for (const b of order) {
-    const p = b.p, on = hl(b);
-    g.globalAlpha = HL > 0 && !on ? 1 - HL_DIM * HL : 1;
+    const p = b.p;
+    g.globalAlpha = 1 - HL_DIM * b.dm;
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
     g.translate(b.x, b.y); g.rotate(b.a); g.scale(K, K);
     const cx = (p.O[0] + p.O[2]) / 2, cy = (p.O[1] + p.O[3]) / 2;
@@ -477,7 +506,7 @@ function draw() {
       g.fillText(p.text, 54.5 - cx, 88 - cy);
       continue;
     }
-    g.lineWidth = on ? SW * (1 + (HL_WIDTH - 1) * HL) : SW;
+    g.lineWidth = SW * (1 + (HL_WIDTH - 1) * b.em);
     g.beginPath();
     for (const s of p.strokes) {
       g.moveTo(s[0] - cx, s[1] - cy);
@@ -525,8 +554,9 @@ function bodyAt(x, y) {
   return null;
 }
 cv.addEventListener('pointermove', e => {
+  lastPtr = pos(e);
   if (!grab && e.pointerType === 'mouse') {
-    const b = bodyAt(...pos(e));
+    const b = bodyAt(...lastPtr);
     hoverMi = b && b.p.src ? b.p.src.mi : -1;
   }
   if (!grab || e.pointerId !== grab.id) return;
