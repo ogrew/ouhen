@@ -45,7 +45,7 @@ textarea.has{border-color:#c58a00;background:#fffaf0}
  <button id="copy" type="button">フィードバックをコピー</button>
 </header>
 <div id="fallback"><p>自動でコピーできなかったので、下の文章を選んでコピーしてください。</p><textarea readonly></textarea></div>
-<p class="help">色がパーツ、小さい数字が画の番号（KanjiVG の筆順）、右はパーツをばらして拡大したもの。分け方がよければ <b>OK</b>（下の「レビュー済み」へ移ります）。直したいときはメモに書いて、最後に「フィードバックをコピー」でまとめてチャットに貼ってください。OK とメモはこのブラウザに保存されます。表が直された字は、OK が外れてもう一度ここに並びます。</p>
+<p class="help">色がパーツ（黒は 2 つのパーツで共有している画）、小さい数字が画の番号（KanjiVG の筆順）、右はパーツをばらして拡大したもの。分け方がよければ <b>OK</b>（下の「レビュー済み」へ移ります）。直したいときはメモに書いて、最後に「フィードバックをコピー」でまとめてチャットに貼ってください。OK とメモはこのブラウザに保存されます。表が直された字は、OK が外れてもう一度ここに並びます。</p>
 <h2>未レビュー <span id="n-todo"></span></h2>
 <div class="grid" id="todo"></div>
 <h2>レビュー済み <span id="n-done"></span></h2>
@@ -82,11 +82,11 @@ function parseTable(t) {
 const start = d => d.match(/-?\d*\.?\d+/g).slice(0, 2).map(Number);
 
 function bigSvg(st, parts) {
-  const owner = [];
-  parts.forEach((p, k) => p.ids.forEach(i => owner[i] = k));
+  const owner = [], shared = [];
+  parts.forEach((p, k) => p.ids.forEach(i => { if (owner[i] !== undefined) shared[i] = true; owner[i] = k; }));
   let paths = '', nums = '';
   st.forEach((d, i) => {
-    const col = COLORS[owner[i + 1] % COLORS.length];
+    const col = shared[i + 1] ? '#111' : COLORS[owner[i + 1] % COLORS.length];   // 2 つのパーツで共有している画は黒
     paths += `<path d="${esc(d)}" stroke="${col}"/>`;
     const [x, y] = start(d);
     nums += `<text x="${x - 2}" y="${y - 1.5}" fill="${col}">${i + 1}</text>`;

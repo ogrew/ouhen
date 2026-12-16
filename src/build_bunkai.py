@@ -6,7 +6,7 @@
   bunkai/names.txt（1 行に「名前 URL」）と bunkai/parts.txt（パーツ表）を読み、bunkai/glyphs.json を書く。
 
 出力：{字: [筆画, ...]}。筆画は SVG パスの d（数値は小数 1 桁）、KanjiVG の筆順どおり。座標は 109×109。
-検査：パーツ表の各行が、その字の全画をちょうど 1 回ずつ使っているか。ID が重なっていないか。名前の漢字で表に無い字（＝分けずに 1 パーツ）も知らせる。
+検査：パーツ表の各行が、その字の全画を使っているか（2 つのパーツで共有している画は知らせるだけ）。ID が重なっていないか。名前の漢字で表に無い字（＝分けずに 1 パーツ）も知らせる。
 メンバーが増えたら names.txt と parts.txt に足して、これを流し直す。
 """
 import json, os, re, sys
@@ -68,7 +68,7 @@ for c in chars:
         out[c] = s
 
 # パーツ表の検査
-errors, table, ids = [], {}, {}
+errors, table, ids, shared = [], {}, {}, []
 for no, line in enumerate(open(os.path.join(DIR, 'parts.txt'), encoding='utf8'), 1):
     line = line.strip()
     if not line or line.startswith('#'):
@@ -96,8 +96,11 @@ for no, line in enumerate(open(os.path.join(DIR, 'parts.txt'), encoding='utf8'),
         errors.append('%d: %s は名前にも社名にも無いか、KanjiVG に無い' % (no, c))
         continue
     n = len(out[c])
-    if sorted(used) != list(range(1, n + 1)):
+    if set(used) != set(range(1, n + 1)):
         errors.append('%d: %s の画が合わない（%d 画。使った画 %s）' % (no, c, n, sorted(used)))
+    dup = sorted({u for u in used if used.count(u) > 1})
+    if dup:   # 1 本の画を 2 つのパーツで描く（重 の縦棒を 千 と 里 の両方に入れる、など）。わざとならそのままでよい
+        shared.append('%s（%s 画目）' % (c, ','.join(map(str, dup))))
 whole = [c for c in chars if HAN.match(c) and c not in table and c not in TITLE]
 
 print(len(out), 'chars ->', os.path.join(DIR, 'glyphs.json'))
@@ -105,6 +108,8 @@ if missing:
     print('KanjiVG に無い字（フォントで描く）:', ''.join(missing))
 if whole:
     print('パーツ表に無い漢字（1 字まるごと 1 パーツ）:', ''.join(whole))
+if shared:
+    print('2 つのパーツで共有している画:', '、'.join(shared))
 if errors:
     print('\n'.join(errors))
     sys.exit(1)
