@@ -1,33 +1,15 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>bunkai</title>
-<meta name="claude:search" content="名前の漢字を部品（偏・旁・冠・脚など）に分解し、白いキャンバスいっぱいに散らばらせるインタラクティブな作品。中央には社名が読める形で固定され、部品はそれを避けて広がる。部品をクリックすると、その字を名前に持つ人のページへ移る。部品は回転した向きで転がり、風船のようにゆるく押し合って重ならない。ドラッグで部品を掴んで動かせ、かなやローマ字は 1 文字ずつそのまま転がる。">
+<meta name="claude:search" content="メンバーの名前の漢字をパーツに分け、白い画面いっぱいに散らばらせる 1 枚のページ。中央に社名が固定され、パーツは回転した向きでゆっくり流れ、押し合って重ならない。パーツはドラッグで動かせ、クリックするとその字を名前に持つ人のページへ移る。">
 <style>
-@font-face{font-family:'Mono';src:url('../mono.woff2') format('woff2');font-weight:400;font-display:swap}
-@font-face{font-family:'Mono';src:url('../mono-bold.woff2') format('woff2');font-weight:700;font-display:swap}
-:root{--fg:#111;--mute:#777;--line:#ddd;--paper:#fff}
-*{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;display:flex;flex-direction:column;font:13px/1.5 -apple-system,"Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--paper);color:var(--fg)}
-header{border-bottom:1px solid var(--line);flex:none}
-.bar{padding:8px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-.ttl{font-family:'Mono',ui-monospace,monospace;font-weight:700;letter-spacing:.08em}
-button{font:inherit;border:1px solid var(--line);background:var(--paper);color:var(--fg);padding:4px 8px;border-radius:2px;cursor:pointer}
-button:hover{border-color:var(--fg)} button.on{background:var(--fg);color:var(--paper);border-color:var(--fg)}
-.hint{color:var(--mute);font-size:12px;font-family:'Mono',ui-monospace,monospace}
-#stage{flex:1;min-height:0;display:block;width:100%;touch-action:none}
-footer{flex:none;padding:4px 14px;font-size:11px;color:var(--mute);text-align:right}
-footer a{color:var(--mute)}
+html,body{margin:0;height:100%;overflow:hidden;background:#fff}
+#stage{display:block;width:100%;height:100%;touch-action:none}
+/* KanjiVG（CC BY-SA 3.0）の出典表示。ライセンス上、作品の中に表示する */
+#credit{position:fixed;right:8px;bottom:6px;font:10px/1.4 -apple-system,"Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP",sans-serif;color:#aaa;background:rgba(255,255,255,.85);padding:1px 4px}
+#credit a{color:#aaa}
 </style></head><body>
-<header>
- <div class="bar">
-  <span class="ttl">bunkai</span>
-  <button id="scatter">⚄ Scatter</button>
-  <span id="status" class="hint">loading…</span>
-
- </div>
-</header>
 <canvas id="stage"></canvas>
-<footer>字形・部品：<a href="https://kanjivg.tagaini.net/">KanjiVG</a> © Ulrich Apel, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>（部品に分けて描画）</footer>
+<div id="credit">字形：<a href="https://kanjivg.tagaini.net/">KanjiVG</a> © Ulrich Apel, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>（パーツに分けて描画）</div>
 <script src="bunkai.js"></script>
 </body></html>

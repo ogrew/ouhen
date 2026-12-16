@@ -6,7 +6,6 @@
 
 const cv = document.getElementById('stage');
 const g = cv.getContext('2d');
-const $ = id => document.getElementById(id);
 
 let GLYPHS = null;       // {字: [SVG パス, ...]}（KanjiVG の筆順）
 let TABLE = new Map();   // 字 → [[画番号（0 から）, ...], ...]（parts.txt）
@@ -532,14 +531,11 @@ cv.addEventListener('pointerup', e => {
 cv.addEventListener('pointerleave', () => { hoverMi = -1; });
 cv.addEventListener('pointercancel', e => { if (grab && e.pointerId === grab.id) grab = null; });
 
-// ---------- UI ----------
+// ---------- 起動 ----------
 function rebuild() {
   grab = null;
   layoutScatter(makeParts());
-  const nk = NAMES.reduce((s, n) => s + [...n.name].filter(c => !/\s/.test(c)).length, 0);
-  $('status').textContent = `${NAMES.length} names · ${nk} chars → ${bodies.length} parts`;
 }
-$('scatter').onclick = rebuild;
 // names.txt：1 行に 1 人、「名前 URL」
 const splitNames = t => t.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(line => {
   const m = line.match(/^(.*?)\s+(https?:\/\/\S+)$/);
