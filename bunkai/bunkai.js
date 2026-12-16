@@ -98,6 +98,8 @@ function decompose(root, maxDepth) {
       if (splits.some(o => o !== s && o.p === s.p && !isDesc(o, n))) extract.add(s);
     }
   }
+  // 抜き出すものの中にさらに抜き出すもの（重 の 千 の中の 十）があれば、外側だけを抜き出す（画が二重にならないように）
+  for (const x of [...extract]) for (const y of extract) if (y !== x && isDesc(x, y)) { extract.delete(x); break; }
   const out = [], byKey = new Map();
   const take = (n, strokes) => {
     if (!strokes.length) return;
