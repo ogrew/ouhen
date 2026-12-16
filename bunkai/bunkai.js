@@ -16,6 +16,9 @@ let bodies = [];         // キャンバス上のパーツ
 let W = 0, H = 0, DPR = 1;
 let K = 1;               // 109 単位 → px
 let grab = null;         // {b, dx, dy}
+// ホバー：同じ人の名前から来たパーツを少し太く、ほかを薄くする。HL は 0..1 でなめらかに変わる
+let hoverMi = -1, hiMi = -1, HL = 0;
+const HL_WIDTH = 1.6, HL_DIM = 0.72, HL_SPEED = 0.12;
 
 // ---------- 筆画：SVG パス → 折れ線 ----------
 function parsePath(d) {
@@ -457,8 +460,15 @@ function draw() {
     for (let j = 2; j < s.length; j += 2) g.lineTo(s[j], s[j+1]);
   }
   g.stroke();
-  for (const b of bodies) {
-    const p = b.p;
+  const target = grab ? grab.b.p.src.mi : hoverMi;
+  if (target >= 0) hiMi = target;
+  HL += ((target >= 0 ? 1 : 0) - HL) * HL_SPEED;
+  if (HL < 0.01 && target < 0) { HL = 0; hiMi = -1; }
+  const hl = b => HL > 0 && b.p.src && b.p.src.mi === hiMi;
+  const order = HL > 0 ? bodies.filter(b => !hl(b)).concat(bodies.filter(hl)) : bodies;   // 強調するものを上に
+  for (const b of order) {
+    const p = b.p, on = hl(b);
+    g.globalAlpha = HL > 0 && !on ? 1 - HL_DIM * HL : 1;
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
     g.translate(b.x, b.y); g.rotate(b.a); g.scale(K, K);
     const cx = (p.O[0] + p.O[2]) / 2, cy = (p.O[1] + p.O[3]) / 2;
@@ -467,7 +477,7 @@ function draw() {
       g.fillText(p.text, 54.5 - cx, 88 - cy);
       continue;
     }
-    g.lineWidth = SW;
+    g.lineWidth = on ? SW * (1 + (HL_WIDTH - 1) * HL) : SW;
     g.beginPath();
     for (const s of p.strokes) {
       g.moveTo(s[0] - cx, s[1] - cy);
@@ -475,6 +485,7 @@ function draw() {
     }
     g.stroke();
   }
+  g.globalAlpha = 1;
   g.setTransform(1, 0, 0, 1, 0, 0);
 }
 
@@ -509,7 +520,15 @@ cv.addEventListener('pointerdown', e => {
     }
   }
 });
+function bodyAt(x, y) {
+  for (let i = bodies.length - 1; i >= 0; i--) if (hit(bodies[i], x, y)) return bodies[i];
+  return null;
+}
 cv.addEventListener('pointermove', e => {
+  if (!grab && e.pointerType === 'mouse') {
+    const b = bodyAt(...pos(e));
+    hoverMi = b && b.p.src ? b.p.src.mi : -1;
+  }
   if (!grab || e.pointerId !== grab.id) return;
   const [x, y] = pos(e);
   if (Math.hypot(x - grab.sx, y - grab.sy) > 5) grab.moved = true;
@@ -531,6 +550,7 @@ cv.addEventListener('pointerup', e => {
     if (who && who.url) openLink(who.url);
   }
 });
+cv.addEventListener('pointerleave', () => { hoverMi = -1; });
 cv.addEventListener('pointercancel', e => { if (grab && e.pointerId === grab.id) grab = null; });
 
 // ---------- UI ----------
