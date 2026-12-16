@@ -2,8 +2,6 @@
 // データ：kanji.json（src/build_bunkai.py、KanjiVG の部品の木と筆画）。座標は 109×109。
 'use strict';
 
-const SAMPLE = '往返\n漢字分解';
-const LS_KEY = 'bunkai.names.v2';   // 名前＋URL の形になったので、以前に保存した名前（URL なし）は読まない
 
 const cv = document.getElementById('stage');
 const g = cv.getContext('2d');
@@ -604,13 +602,7 @@ function setDepth(d) {
 $('d1').onclick = () => setDepth(1);
 $('dall').onclick = () => setDepth(Infinity);
 $('scatter').onclick = rebuild;
-$('namesbtn').onclick = () => { $('names').classList.toggle('open'); $('namesbtn').classList.toggle('on'); resize(); };
-$('apply').onclick = () => {
-  const t = $('namestext').value;
-  try { localStorage.setItem(LS_KEY, t); } catch (e) {}
-  NAMES = splitNames(t); rebuild();
-};
-// 1 行に 1 人：「名前 URL」。URL（http で始まる最後の語）は省略できる
+// names.txt：1 行に 1 人、「名前 URL」
 const splitNames = t => t.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(line => {
   const m = line.match(/^(.*?)\s+(https?:\/\/\S+)$/);
   return m ? {name: m[1].trim(), url: m[2]} : {name: line, url: ''};
@@ -618,16 +610,12 @@ const splitNames = t => t.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(
 window.addEventListener('resize', resize);
 
 (async function init() {
-  // 名前：ブラウザに保存したもの → 同じフォルダの names.txt（任意） → 見本
-  let text = null;
-  try { text = localStorage.getItem(LS_KEY); } catch (e) {}
-  if (text == null) {
-    try { const r = await fetch('names.txt'); if (r.ok) text = await r.text(); } catch (e) {}
-  }
-  if (text == null) text = SAMPLE;
-  $('namestext').value = text;
+  const [text, kvg] = await Promise.all([
+    fetch('names.txt').then(r => r.text()),
+    fetch('kanji.json').then(r => r.json()),
+  ]);
   NAMES = splitNames(text);
-  KVG = await (await fetch('kanji.json')).json();
+  KVG = kvg;
   resize();
   rebuild();
   requestAnimationFrame(loop);
