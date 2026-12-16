@@ -131,14 +131,43 @@ function bbox(strokes, ids) {
 
 const isHan = c => /\p{Script=Han}/u.test(c);
 
+// 漢字以外（かな・ローマ字など）は分解せず、1 文字をそのまま 1 パーツにする。
+// フォントの字をオフスクリーンに描き、インクのある範囲（外枠）と、接触に使う点を取る（109 単位）
+const TEXT_FONT = '300 96px "Hiragino Sans","Noto Sans JP","Helvetica Neue",Arial,sans-serif';
+const TEXT = new Map();
+function textGlyph(c) {
+  if (TEXT.has(c)) return TEXT.get(c);
+  const S = 2, N = 109 * S, oc = document.createElement('canvas');
+  oc.width = oc.height = N;
+  const x = oc.getContext('2d', {willReadFrequently: true});
+  x.scale(S, S); x.font = TEXT_FONT; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  x.fillStyle = '#000'; x.fillText(c, 54.5, 88);
+  const a = x.getImageData(0, 0, N, N).data;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  const pts = [], step = 2 * S;                 // 2 単位ごとに、インクのある画素を接触の点にする
+  for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
+    if (a[(py * N + px) * 4 + 3] < 128) continue;
+    const ux = px / S, uy = py / S;
+    if (ux < x0) x0 = ux; if (ux > x1) x1 = ux; if (uy < y0) y0 = uy; if (uy > y1) y1 = uy;
+    if (px % step === 0 && py % step === 0) pts.push(ux, uy);
+  }
+  const r = x0 > x1 ? null : {O: [x0, y0, x1, y1], pts};
+  TEXT.set(c, r);
+  return r;
+}
+
 // パーツの一覧。src に「どの名前の何文字目の、字の中のどこ」を持たせる（名前から弾ける演出のため）
 function makeParts() {
   const parts = [];
   NAMES.forEach((name, mi) => {
     [...name].forEach((c, ci) => {
-      if (!isHan(c)) return;
-      const info = charInfo(c);
-      if (!info) { parts.push({e: c, text: c, O: [5, 5, 104, 104], src: {mi, ci, c}}); return; }
+      if (/\s/.test(c)) return;
+      const info = isHan(c) ? charInfo(c) : null;
+      if (!info) {
+        const t = textGlyph(c);
+        if (t) parts.push({e: c, text: c, O: t.O, tpts: t.pts, src: {mi, ci, c}});
+        return;
+      }
       for (const q of decompose(info.root, depth)) {
         parts.push({e: q.e, strokes: q.s.map(i => info.strokes[i]), O: bbox(info.strokes, q.s), src: {mi, ci, c}});
       }
@@ -162,7 +191,7 @@ const SPACING = 3;     // 接触の点の間隔（109 単位）
 function samplePoints(p) {
   const cx = (p.O[0] + p.O[2]) / 2, cy = (p.O[1] + p.O[3]) / 2, out = [];
   if (p.text) {
-    for (let y = -45; y <= 45; y += 9) for (let x = -45; x <= 45; x += 9) out.push(x, y);
+    for (let i = 0; i < p.tpts.length; i += 2) out.push(p.tpts[i] - cx, p.tpts[i+1] - cy);
     return out;
   }
   for (const s of p.strokes) {
@@ -343,13 +372,12 @@ function draw() {
     const p = b.p;
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
     g.translate(b.x, b.y); g.rotate(b.a); g.scale(K, K);
+    const cx = (p.O[0] + p.O[2]) / 2, cy = (p.O[1] + p.O[3]) / 2;
     if (p.text) {
-      g.font = '100px "Hiragino Sans","Noto Sans JP",sans-serif';
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(p.text, 0, 0);
+      g.font = TEXT_FONT; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      g.fillText(p.text, 54.5 - cx, 88 - cy);
       continue;
     }
-    const cx = (p.O[0] + p.O[2]) / 2, cy = (p.O[1] + p.O[3]) / 2;
     g.lineWidth = SW;
     g.beginPath();
     for (const s of p.strokes) {
@@ -406,8 +434,8 @@ cv.addEventListener('pointercancel', drop);
 function rebuild() {
   grab = null;
   layoutScatter(makeParts());
-  const nk = NAMES.reduce((s, n) => s + [...n].filter(isHan).length, 0);
-  $('status').textContent = `${NAMES.length} names · ${nk} kanji → ${bodies.length} parts`;
+  const nk = NAMES.reduce((s, n) => s + [...n].filter(c => !/\s/.test(c)).length, 0);
+  $('status').textContent = `${NAMES.length} names · ${nk} chars → ${bodies.length} parts`;
 }
 function setDepth(d) {
   depth = d;
