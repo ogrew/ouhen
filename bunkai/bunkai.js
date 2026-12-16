@@ -448,7 +448,7 @@ $('scatter').onclick = rebuild;
 $('namesbtn').onclick = () => { $('names').classList.toggle('open'); $('namesbtn').classList.toggle('on'); resize(); };
 $('apply').onclick = () => {
   const t = $('namestext').value;
-  localStorage.setItem(LS_KEY, t);
+  try { localStorage.setItem(LS_KEY, t); } catch (e) {}
   NAMES = splitNames(t); rebuild();
 };
 const splitNames = t => t.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
@@ -456,7 +456,8 @@ window.addEventListener('resize', resize);
 
 (async function init() {
   // 名前：ブラウザに保存したもの → 同じフォルダの names.txt（任意） → 見本
-  let text = localStorage.getItem(LS_KEY);
+  let text = null;
+  try { text = localStorage.getItem(LS_KEY); } catch (e) {}
   if (text == null) {
     try { const r = await fetch('names.txt'); if (r.ok) text = await r.text(); } catch (e) {}
   }
